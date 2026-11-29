@@ -383,11 +383,44 @@ function toRouteStop(centreWithHealth, geocodes) {
 // "due" suggestion, not the full centre list. An escalated dormant centre
 // (status 'escalated' overrides 'reactivation_candidate') still comes
 // through, since an active issue/allegation outranks even that exception.
+
+// Christmas visits (Liam, 25 Nov 2026 Project Update): every Melbourne or Adelaide
+// centre that has booked in the last 6 months, to tick off (visited) or strike off
+// (skipped). Pending ones also join Smart Routing's centre pool, flagged christmasVisit.
+const CHRISTMAS_DAYS = 183;
+async function christmasVisitList() {
+  const { isRegional } = require('../services/leadRegionService');
+  const { centres, bookings } = await getCentresAndBookings();
+  const hidden = await getHiddenCentreKeys();
+  const inState = centres.filter(c => !hidden.has(c.centreKey) && ['VIC', 'SA'].includes(shortState(c.state)));
+  const [lastByKey, assignments, marks] = await Promise.all([
+    getLastBookingDates(inState, bookings), getCentrePartnerAssignments(),
+    getDb().execute('SELECT * FROM christmas_visits').then(r => Object.fromEntries(r.rows.map(x => [x.centre_key, x])))
+  ]);
+  const cutoff = Date.now() - CHRISTMAS_DAYS * 864e5;
+  const recent = inState.filter(c => lastByKey[c.centreKey] && new Date(lastByKey[c.centreKey]).getTime() >= cutoff);
+  const geocodes = await getCachedGeocodesOnly(recent);
+  return recent.map(c => {
+    const g = geocodes[c.centreKey]; const st = shortState(c.state); const m = marks[c.centreKey];
+    return {
+      centreKey: c.centreKey, name: c.name, streetAddress: c.streetAddress || '', suburb: c.suburb || '', state: st,
+      city: st === 'VIC' ? 'Melbourne' : 'Adelaide',
+      owner: assignments[c.centreKey] || defaultCentreOwner(c),
+      lastBookingDate: new Date(lastByKey[c.centreKey]).toISOString().slice(0, 10),
+      latitude: g?.lat ?? null, longitude: g?.lng ?? null,
+      status: m ? m.status : 'to_visit', note: m?.note || null,
+      updatedByName: m?.updated_by_name || null, updatedAt: m?.updated_at || null
+    };
+  }).filter(c => c.latitude == null || !isRegional(c.state, c.latitude, c.longitude))
+    .sort((a, b) => a.state.localeCompare(b.state) || a.suburb.localeCompare(b.suburb) || a.name.localeCompare(b.name));
+}
+
 async function getDueCentreStops() {
   const withHealth = await centresWithNurture();
-  const due = withHealth.filter(c => c.nurture.status !== 'on_track' && c.nurture.status !== 'reactivation_candidate');
+  const xmas = new Set(await christmasVisitList().then(l => l.filter(c => c.status === 'to_visit').map(c => c.centreKey)).catch(() => []));
+  const due = withHealth.filter(c => xmas.has(c.centreKey) || (c.nurture.status !== 'on_track' && c.nurture.status !== 'reactivation_candidate'));
   const geocodes = await getGeocodesForCentres(due);
-  return due.map(c => toRouteStop(c, geocodes));
+  return due.map(c => ({ ...toRouteStop(c, geocodes), christmasVisit: xmas.has(c.centreKey) }));
 }
 
 // Resolves specific centres by key, WITHOUT re-filtering by due-status —
@@ -737,6 +770,25 @@ router.post('/first-booking-alert/test', async (req, res) => {
   const email = await fba.sendEmail(req.user.email, 'TEST First booking: Sample Centre', fba.firstBookingEmail({ ownerName: (req.user.name || 'there').split(' ')[0], centreName: 'Sample Centre', when: 'Thursday 20 November, 8:30am to 5:00pm', bookedBy: 'Sample Director', status: 'Open', bookingId: '123456', heartbeatLink: 'https://rawtalent-internal.app/admin' }));
   const dm = await require('../services/slackService').sendDmByEmail(req.user.email, 'TEST First booking alert', [{ type: 'section', text: { type: 'mrkdwn', text: ':tada: *TEST First booking: Sample Centre*\nThis is what the centre owner gets.' } }]);
   res.json({ email, slackDm: dm });
+});
+
+router.get('/christmas-visits', async (req, res) => {
+  try { res.json({ centres: await christmasVisitList(), months: 6 }); }
+  catch (err) { res.status(502).json({ error: err.message }); }
+});
+router.put('/:centreKey/christmas-visit', async (req, res) => {
+  try {
+    const status = req.body && req.body.status;
+    if (status === 'to_visit') {
+      await getDb().execute({ sql: 'DELETE FROM christmas_visits WHERE centre_key = ?', args: [req.params.centreKey] });
+      return res.json({ success: true, status });
+    }
+    if (!['visited', 'skipped'].includes(status)) return res.status(400).json({ error: 'status must be visited, skipped or to_visit' });
+    await getDb().execute({ sql: `INSERT INTO christmas_visits (centre_key, status, note, updated_by_email, updated_by_name) VALUES (?,?,?,?,?)
+      ON CONFLICT (centre_key) DO UPDATE SET status = EXCLUDED.status, note = EXCLUDED.note, updated_by_email = EXCLUDED.updated_by_email, updated_by_name = EXCLUDED.updated_by_name, updated_at = now()`,
+      args: [req.params.centreKey, status, String(req.body.note || '').slice(0, 500) || null, req.user.email, req.user.name || req.user.email] });
+    res.json({ success: true, status });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 router.get('/dormant-call-list', async (req, res) => {

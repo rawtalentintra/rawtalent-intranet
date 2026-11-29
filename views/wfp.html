@@ -364,7 +364,7 @@
       if (back) back.style.display = viewStack.length > 1 && !TOP_LEVEL_TABS.includes(view) ? '' : 'none';
       document.getElementById('navToday').classList.toggle('active', view === 'today');
       document.getElementById('navLeads').classList.toggle('active', view === 'leads' || view === 'lead-detail' || view === 'create-lead' || view === 'edit-lead');
-      document.getElementById('navCentres').classList.toggle('active', view === 'centres' || view === 'centre-detail');
+      document.getElementById('navCentres').classList.toggle('active', view === 'centres' || view === 'centre-detail' || view === 'christmas');
       document.querySelector('header').classList.toggle('compact', TOP_LEVEL_TABS.includes(view));
       render(view);
     }
@@ -402,6 +402,7 @@
       if (view === 'create-lead') return renderLeadForm(null);
       if (view === 'edit-lead') return renderLeadForm(editingLeadId);
       if (view === 'centres') return renderCentresList();
+      if (view === 'christmas') return renderChristmas();
       if (view === 'centre-detail') return renderCentreDetail();
       if (view === 'log-activity') return renderLogActivity();
       if (view === 'plan-route') return renderPlanRoute();
@@ -2161,6 +2162,58 @@
     async function loadCentresIfNeeded() {
       await ensureDataLoaded();
     }
+
+    // Christmas Visits (Liam, 25 Nov 2026): Melbourne + Adelaide centres booked in the
+    // last 6 months. Same list and API as Desktop (/api/centres/christmas-visits).
+    let xmasList = null, xmasShow = 'to_visit', xmasCity = '';
+    async function renderChristmas() {
+      document.getElementById('headerTitle').textContent = 'Christmas Visits';
+      const main = document.getElementById('mainContent');
+      if (!xmasList) main.innerHTML = '<div class="empty-state">Loading…</div>';
+      try {
+        const r = await fetch('/api/centres/christmas-visits'); const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Could not load');
+        xmasList = d.centres; paintChristmas();
+      } catch (e) { main.innerHTML = `<div class="empty-state">${escHtml(e.message)}</div>`; }
+    }
+    function paintChristmas() {
+      const n = st => xmasList.filter(c => c.status === st).length;
+      const list = xmasList.filter(c => (xmasShow === 'all' || c.status === xmasShow) && (!xmasCity || c.city === xmasCity));
+      const chip = (cur, v, label, fn) => `<button class="btn ${cur === v ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:12.5px" onclick="${fn}('${v}')">${label}</button>`;
+      document.getElementById('mainContent').innerHTML = `
+        <div style="background:linear-gradient(90deg,#14532d,#b91c1c,#14532d);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:10px">
+          <div style="font-weight:700;font-size:16px">✨ ${n('visited')} of ${xmasList.length - n('skipped')} visited</div>
+          <div style="font-size:12.5px;opacity:.9">🎄 ${n('to_visit')} to visit · ✖ ${n('skipped')} struck off</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${chip(xmasShow,'to_visit','🎄 To visit','xmasSetShow')}${chip(xmasShow,'visited','🎁 Visited','xmasSetShow')}${chip(xmasShow,'skipped','✖ Struck off','xmasSetShow')}${chip(xmasShow,'all','All','xmasSetShow')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chip(xmasCity,'','Both','xmasSetCity')}${chip(xmasCity,'Melbourne','Melbourne','xmasSetCity')}${chip(xmasCity,'Adelaide','Adelaide','xmasSetCity')}</div>
+        ${list.length ? list.map(c => `
+          <div class="card" style="border-left:4px solid ${c.status === 'visited' ? '#15803d' : c.status === 'skipped' ? '#9ca3af' : '#b91c1c'};${c.status === 'skipped' ? 'opacity:.6' : ''}">
+            <div class="name" onclick="openCentre('${c.centreKey}')" style="${c.status === 'skipped' ? 'text-decoration:line-through' : ''}">${escHtml(c.name)}</div>
+            <div style="font-size:12.5px;color:#6b7280;margin:2px 0 8px">${escHtml(c.suburb)} ${c.state} · ${escHtml(c.owner)} · last booked ${escHtml(c.lastBookingDate)}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">${c.status === 'to_visit'
+              ? `<button class="btn btn-primary" style="padding:6px 10px;font-size:12.5px" onclick="xmasMark('${c.centreKey}','visited')">✓ Visited</button>
+                 <button class="btn btn-secondary" style="padding:6px 10px;font-size:12.5px" onclick="xmasMark('${c.centreKey}','skipped')">Strike off</button>
+                 <button class="btn btn-secondary" style="padding:6px 10px;font-size:12.5px" onclick="xmasAddToRoute('${c.centreKey}')">+ Route</button>`
+              : `<span style="font-size:12.5px;align-self:center">${c.status === 'visited' ? '🎁 Visited' : '✖ Struck off'}${c.updatedByName ? ' by ' + escHtml(c.updatedByName) : ''}</span>
+                 <button class="btn btn-secondary" style="padding:6px 10px;font-size:12.5px" onclick="xmasMark('${c.centreKey}','to_visit')">Undo</button>`}</div>
+          </div>`).join('') : '<div class="empty-state">Nothing here.</div>'}`;
+    }
+    function xmasSetShow(v) { xmasShow = v; paintChristmas(); }
+    function xmasSetCity(v) { xmasCity = v; paintChristmas(); }
+    async function xmasMark(key, status) {
+      const c = xmasList.find(x => x.centreKey === key); const prev = c.status; c.status = status; paintChristmas();
+      const r = await fetch(`/api/centres/${encodeURIComponent(key)}/christmas-visit`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      if (!r.ok) { c.status = prev; paintChristmas(); return toast('Could not save', 'error'); }
+      c.updatedByName = 'You';
+      toast(status === 'visited' ? 'Ticked off 🎁' : status === 'skipped' ? 'Struck off' : 'Back on the list', 'success'); paintChristmas();
+    }
+    async function xmasAddToRoute(key) {
+      await loadCentresIfNeeded();
+      await openPlanRoute();
+      if (routeBuilderStops.some(s => s.type === 'centre' && s.id === key)) return toast('Already on your route', 'error');
+      addRouteStop('centre', key);
+    }
     async function renderCentresList() {
       document.getElementById('headerTitle').textContent = '';
       await loadCentresIfNeeded();
@@ -2216,6 +2269,7 @@
         && matchesCentreHealthFilter(c.health)
       );
       main.innerHTML = `
+        <button class="btn" style="width:100%;margin-bottom:10px;background:linear-gradient(90deg,#15803d,#b91c1c,#15803d);color:#fff;font-weight:700" onclick="setView('christmas')">🎄 Christmas Visits</button>
         ${wfpFilterBarHtml()}
         ${centreHealthFilterBarHtml()}
         <input type="text" class="search-box" id="centreSearchInput" placeholder="Search centres or suburb…" value="${escHtml(searchVal)}" oninput="repaintKeepingFocus(paintCentresList)">

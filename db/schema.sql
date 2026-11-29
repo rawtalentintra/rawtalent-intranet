@@ -3403,3 +3403,15 @@ ALTER TABLE first_booking_alerts ADD COLUMN IF NOT EXISTS cancel_kind TEXT;
 ALTER TABLE first_booking_alerts ADD COLUMN IF NOT EXISTS nurture_due_at TIMESTAMPTZ;
 ALTER TABLE first_booking_alerts ADD COLUMN IF NOT EXISTS nurture_status TEXT;
 ALTER TABLE first_booking_alerts ADD COLUMN IF NOT EXISTS nurture_sent_at TIMESTAMPTZ;
+
+-- Christmas visits list (Liam, 25 Nov 2026): Melbourne + Adelaide centres that booked in
+-- the last 6 months. One row per centre once someone ticks it off or strikes it off.
+CREATE TABLE IF NOT EXISTS christmas_visits (
+  centre_key TEXT PRIMARY KEY,
+  status TEXT NOT NULL CHECK (status IN ('visited','skipped')),
+  note TEXT,
+  updated_by_email CITEXT,
+  updated_by_name TEXT,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+ALTER TABLE christmas_visits ENABLE ROW LEVEL SECURITY;

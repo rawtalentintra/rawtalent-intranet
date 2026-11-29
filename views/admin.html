@@ -394,6 +394,9 @@
         <div class="admin-nav-item" id="navTermsOfBusiness" style="display:none" onclick="showSection('terms-of-business', this)">
           <span class="admin-nav-icon">📑</span> Terms of Business
         </div>
+        <div class="admin-nav-item" onclick="showSection('christmas-visits', this)">
+          <span class="admin-nav-icon">🎄</span> Christmas Visits
+        </div>
         <div class="admin-nav-item" id="navDormantCalls" style="display:none" onclick="showSection('dormant-calls', this)">
           <span class="admin-nav-icon">📞</span> Dormant Call List
         </div>
@@ -1392,6 +1395,16 @@
       </template>
 
       <!-- Dormant Centre Call List (Liam 22 Oct / 3 Nov; built 10 Nov 2026) -->
+      <div class="admin-section" id="section-christmas-visits">
+        <div class="admin-page-header">
+          <div>
+            <div class="admin-page-title">🎄 Christmas Visits</div>
+            <div class="admin-page-sub">Every Melbourne and Adelaide centre that has booked in the last 6 months. Tick off each one you visit, and strike off any you don't need to see. Centres still to visit show up in <b>Smart Routing</b> with a 🎄.</div>
+          </div>
+        </div>
+        <div id="xmasWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
+      </div>
+
       <div class="admin-section" id="section-dormant-calls">
         <div class="admin-page-header">
           <div>
@@ -5625,7 +5638,7 @@
       // admin/super_admin-only before this section existed and this move
       // doesn't change that; qa_view/workforce_partner access can be added
       // later if Ops needs it.
-      workforce_partner: ['articles', 'new-article', 'glossary', 'faq', 'calls-dashboard', 'call-rubrics', 'calls', 'leads', 'sales-dashboard', 'wfp-performance', 'my-centres', 'route-planner', 'micropods', 'dormant-calls']
+      workforce_partner: ['articles', 'new-article', 'glossary', 'faq', 'calls-dashboard', 'call-rubrics', 'calls', 'leads', 'sales-dashboard', 'wfp-performance', 'my-centres', 'route-planner', 'micropods', 'dormant-calls', 'christmas-visits']
     };
 
     // Educator Outreach is a per-user grant for qa_view (e.g. Adzi/Laurie/
@@ -7200,6 +7213,7 @@
       if (id === 'leads') loadLeadsTable();
       if (id === 'document-checker') { loadDocumentCheckHistory(); loadFlaggedProfiles(); loadAcecqaSyncStatus(); }
       if (id === 'my-centres') { backToMyCentres(); loadMyCentres(); }
+      if (id === 'christmas-visits') loadChristmasVisits();
       if (id === 'dormant-calls') { if (!canSeeDormantCallList()) { showSection('articles', document.querySelector('[onclick*="articles"]')); return; } loadDormantCallList(); }
       if (id === 'micropods') { backToMicropodsList(); setMicropodsTab(micropodsTab); initFindEducators(); initReadyExport(); }
       if (id === 'advertising-opportunities') initAdvertisingOpportunitiesSection();
@@ -12783,6 +12797,54 @@
       ['light', 'Used us lightly', '1–4 bookings', 'Normal Dormant emails ("did you know you have an account?")'],
       ['none', 'No bookings in 12+ months', 'Nothing in the RT history we hold (12 months), or never booked', 'Find out how they use agency first, then pick the offer']
     ];
+
+    // Christmas Visits (Liam, 25 Nov 2026). GET/PUT /api/centres/christmas-visits.
+    let xmasData = null; const xmasF = { city: '', status: 'to_visit', owner: '', q: '' };
+    async function loadChristmasVisits() {
+      const wrap = document.getElementById('xmasWrap');
+      try {
+        const r = await fetch('/api/centres/christmas-visits'); const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Could not load');
+        xmasData = d.centres; renderChristmasVisits();
+      } catch (err) { wrap.innerHTML = `<div class="empty-state">${escHtml(err.message)}</div>`; }
+    }
+    function setXmas(k, v) { xmasF[k] = v; renderChristmasVisits(); }
+    async function markXmas(key, status) {
+      const c = xmasData.find(x => x.centreKey === key); const prev = c.status; c.status = status; renderChristmasVisits();
+      const r = await fetch(`/api/centres/${encodeURIComponent(key)}/christmas-visit`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      if (!r.ok) { c.status = prev; renderChristmasVisits(); toast('Could not save', 'error'); return; }
+      c.updatedByName = "You"; c.updatedAt = new Date().toISOString();
+      toast(status === 'visited' ? 'Ticked off 🎁' : status === 'skipped' ? 'Struck off' : 'Back on the list', 'success'); renderChristmasVisits();
+    }
+    function renderChristmasVisits() {
+      const all = xmasData || [];
+      const n = s => all.filter(c => c.status === s).length;
+      const owners = [...new Set(all.map(c => c.owner))].sort();
+      const list = all.filter(c => (!xmasF.city || c.city === xmasF.city) && (!xmasF.owner || c.owner === xmasF.owner) && (xmasF.status === 'all' || c.status === xmasF.status)
+        && (!xmasF.q || (c.name + ' ' + c.suburb).toLowerCase().includes(xmasF.q.toLowerCase())));
+      const pill = (k, v, label) => `<button type="button" class="btn btn-sm ${xmasF[k] === v ? 'btn-primary' : 'btn-secondary'}" onclick="setXmas('${k}','${v}')">${label}</button>`;
+      const done = n('visited'), total = all.length - n('skipped');
+      document.getElementById('xmasWrap').innerHTML = `
+        <div style="background:linear-gradient(90deg,#14532d,#b91c1c,#14532d);color:#fff;border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+          <b style="font-size:15px">✨ ${done} of ${total} visited</b><span>🎄 ${n('to_visit')} to visit</span><span>🎁 ${done} visited</span><span>✖ ${n('skipped')} struck off</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+          ${pill('status','to_visit','🎄 To visit')}${pill('status','visited','🎁 Visited')}${pill('status','skipped','✖ Struck off')}${pill('status','all','All')}
+          <span style="width:10px"></span>${pill('city','','Both cities')}${pill('city','Melbourne','Melbourne')}${pill('city','Adelaide','Adelaide')}
+          <select onchange="setXmas('owner', this.value)" style="font-size:12px"><option value="">Owner: anyone</option>${owners.map(o => `<option ${xmasF.owner === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+          <input type="text" placeholder="Search centre or suburb" value="${escHtml(xmasF.q)}" oninput="xmasF.q=this.value;clearTimeout(window._xq);window._xq=setTimeout(renderChristmasVisits,250)" style="font-size:12px;padding:5px 8px">
+        </div>
+        <table class="admin-table"><thead><tr><th>Centre</th><th>Suburb</th><th>Owner</th><th>Last booking</th><th>Status</th><th></th></tr></thead><tbody>
+        ${list.length ? list.map(c => `<tr style="${c.status === 'visited' ? 'background:#f0fdf4' : c.status === 'skipped' ? 'opacity:.55' : 'border-left:4px solid #b91c1c'}">
+          <td><a href="#" onclick="goToCentre360('${escHtml(c.centreKey)}');return false" style="font-weight:600;${c.status === 'skipped' ? 'text-decoration:line-through' : ''}">${escHtml(c.name)}</a></td>
+          <td>${escHtml(c.suburb)} <span style="color:var(--text-muted)">${c.state}</span></td><td>${escHtml(c.owner)}</td><td>${escHtml(fmtDate(c.lastBookingDate))}</td>
+          <td>${c.status === 'visited' ? '<span style="color:#15803d;font-weight:700">🎁 Visited</span>' : c.status === 'skipped' ? '✖ Struck off' : '<span style="color:#b91c1c;font-weight:700">🎄 To visit</span>'}${c.updatedByName && c.status !== 'to_visit' ? `<div style="font-size:11px;color:var(--text-muted)">${escHtml(c.updatedByName)}, ${escHtml(fmtDate(c.updatedAt))}</div>` : ''}</td>
+          <td style="white-space:nowrap">${c.status === 'to_visit'
+            ? `<button class="btn btn-sm btn-primary" onclick="markXmas('${c.centreKey}','visited')">✓ Visited</button> <button class="btn btn-sm btn-secondary" onclick="markXmas('${c.centreKey}','skipped')">Strike off</button>`
+            : `<button class="btn btn-sm btn-secondary" onclick="markXmas('${c.centreKey}','to_visit')">Undo</button>`}</td></tr>`).join('')
+          : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px">Nothing here.</td></tr>'}
+        </tbody></table>`;
+    }
     async function loadDormantCallList() {
       const wrap = document.getElementById('dclWrap');
       if (!dclData) wrap.innerHTML = '<div class="spinner-wrap"><div class="spinner"></div></div>';
@@ -17009,7 +17071,7 @@
           const nMeta = NURTURE_STATUS_META[row.nurture?.status] || { label: row.nurture?.status || '—', cls: 'attn-waiting' };
           return `<tr>
             <td><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleRouteStop('${row.id}', this)"></td>
-            <td style="font-weight:600;color:var(--navy)" title="${escHtml(row.centre_name)}"><span class="badge" style="font-size:9.5px;margin-right:5px">Centre</span>${centreLabel}</td>
+            <td style="font-weight:600;color:var(--navy)" title="${escHtml(row.centre_name)}"><span class="badge" style="font-size:9.5px;margin-right:5px">Centre</span>${row.christmasVisit ? '<span title="On the Christmas Visits list" style="font-size:9.5px;font-weight:700;color:#fff;background:linear-gradient(90deg,#15803d,#b91c1c);padding:1px 6px;border-radius:20px;margin-right:5px">🎄 Xmas</span>' : ''}${centreLabel}</td>
             <td title="${escHtml(row.suburb || '')}">${escHtml(row.suburb || '—')}</td>
             <td>${escHtml(row.state || '—')}</td>
             ${priorityCell(row)}
