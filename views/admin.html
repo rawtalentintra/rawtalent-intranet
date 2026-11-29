@@ -12818,32 +12818,51 @@
     }
     function renderChristmasVisits() {
       const all = xmasData || [];
-      const n = s => all.filter(c => c.status === s).length;
+      const n = st => all.filter(c => c.status === st).length;
       const owners = [...new Set(all.map(c => c.owner))].sort();
       const list = all.filter(c => (!xmasF.city || c.city === xmasF.city) && (!xmasF.owner || c.owner === xmasF.owner) && (xmasF.status === 'all' || c.status === xmasF.status)
         && (!xmasF.q || (c.name + ' ' + c.suburb).toLowerCase().includes(xmasF.q.toLowerCase())));
-      const pill = (k, v, label) => `<button type="button" class="btn btn-sm ${xmasF[k] === v ? 'btn-primary' : 'btn-secondary'}" onclick="setXmas('${k}','${v}')">${label}</button>`;
+      const tile = (v, num, label, bg, fg) => `<div class="centre-health-box" onclick="setXmas('status','${v}')" style="background:${bg};border:2px solid ${xmasF.status === v ? fg : 'transparent'}"><div class="centre-health-box-num" style="color:${fg}">${num}</div><div class="centre-health-box-label" style="color:${fg}">${label}</div></div>`;
+      const city = (v, label, bg, icon) => `<button type="button" onclick="setXmas('city','${v}')" style="border:none;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer;background:${bg};color:white;opacity:${xmasF.city === v ? 1 : .55};transition:opacity .15s">${icon} ${label}</button>`;
+      const btn = 'padding:4px 10px;font-size:12px;border-radius:6px;font-weight:600;cursor:pointer';
       const done = n('visited'), total = all.length - n('skipped');
       document.getElementById('xmasWrap').innerHTML = `
-        <div style="background:linear-gradient(90deg,#14532d,#b91c1c,#14532d);color:#fff;border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-          <b style="font-size:15px">✨ ${done} of ${total} visited</b><span>🎄 ${n('to_visit')} to visit</span><span>🎁 ${done} visited</span><span>✖ ${n('skipped')} struck off</span>
+        <div class="admin-table-card" style="padding:16px 20px;margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div style="font-weight:700;color:var(--navy);font-size:13px">🎄 ${done} of ${total} visited</div>
+            <div style="font-size:11px;color:var(--text-muted)">Click a category to filter the list below</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${tile('to_visit', n('to_visit'), '🎄 To visit', '#fee2e2', '#b91c1c')}${tile('visited', done, '🎁 Visited', '#dcfce7', '#15803d')}${tile('skipped', n('skipped'), '✖ Struck off', '#f1f5f9', '#64748b')}${tile('all', all.length, 'All', '#f8fafc', '#0f172a')}
+          </div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
-          ${pill('status','to_visit','🎄 To visit')}${pill('status','visited','🎁 Visited')}${pill('status','skipped','✖ Struck off')}${pill('status','all','All')}
-          <span style="width:10px"></span>${pill('city','','Both cities')}${pill('city','Melbourne','Melbourne')}${pill('city','Adelaide','Adelaide')}
-          <select onchange="setXmas('owner', this.value)" style="font-size:12px"><option value="">Owner: anyone</option>${owners.map(o => `<option ${xmasF.owner === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
-          <input type="text" placeholder="Search centre or suburb" value="${escHtml(xmasF.q)}" oninput="xmasF.q=this.value;clearTimeout(window._xq);window._xq=setTimeout(renderChristmasVisits,250)" style="font-size:12px;padding:5px 8px">
+        <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+          ${city('', 'Both cities', 'var(--navy)', '🌏')}${city('Melbourne', 'Melbourne', '#2563eb', '🔷')}${city('Adelaide', 'Adelaide', '#db2777', '💗')}
         </div>
-        <table class="admin-table"><thead><tr><th>Centre</th><th>Suburb</th><th>Owner</th><th>Last booking</th><th>Status</th><th></th></tr></thead><tbody>
-        ${list.length ? list.map(c => `<tr style="${c.status === 'visited' ? 'background:#f0fdf4' : c.status === 'skipped' ? 'opacity:.55' : 'border-left:4px solid #b91c1c'}">
-          <td><a href="#" onclick="goToCentre360('${escHtml(c.centreKey)}');return false" style="font-weight:600;${c.status === 'skipped' ? 'text-decoration:line-through' : ''}">${escHtml(c.name)}</a></td>
-          <td>${escHtml(c.suburb)} <span style="color:var(--text-muted)">${c.state}</span></td><td>${escHtml(c.owner)}</td><td>${escHtml(fmtDate(c.lastBookingDate))}</td>
-          <td>${c.status === 'visited' ? '<span style="color:#15803d;font-weight:700">🎁 Visited</span>' : c.status === 'skipped' ? '✖ Struck off' : '<span style="color:#b91c1c;font-weight:700">🎄 To visit</span>'}${c.updatedByName && c.status !== 'to_visit' ? `<div style="font-size:11px;color:var(--text-muted)">${escHtml(c.updatedByName)}, ${escHtml(fmtDate(c.updatedAt))}</div>` : ''}</td>
-          <td style="white-space:nowrap">${c.status === 'to_visit'
-            ? `<button class="btn btn-sm btn-primary" onclick="markXmas('${c.centreKey}','visited')">✓ Visited</button> <button class="btn btn-sm btn-secondary" onclick="markXmas('${c.centreKey}','skipped')">Strike off</button>`
-            : `<button class="btn btn-sm btn-secondary" onclick="markXmas('${c.centreKey}','to_visit')">Undo</button>`}</td></tr>`).join('')
-          : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px">Nothing here.</td></tr>'}
-        </tbody></table>`;
+        <div class="admin-table-card" style="padding:16px 20px;margin-bottom:16px">
+          <div class="leads-filter-bar" style="padding:0;border-bottom:none">
+            <input type="text" class="form-control" placeholder="Search centre or suburb…" value="${escHtml(xmasF.q)}" oninput="xmasF.q=this.value;clearTimeout(window._xq);window._xq=setTimeout(()=>{renderChristmasVisits();const i=document.querySelector('#xmasWrap input.form-control');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)">
+            <select onchange="setXmas('owner', this.value)"><option value="">Owner: any</option>${owners.map(o => `<option value="${escHtml(o)}" ${xmasF.owner === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div class="admin-table-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0">
+            <div style="font-weight:700;color:var(--navy);font-size:14px">Centres</div>
+            <div style="font-size:11px;color:var(--text-muted)">${list.length} of ${all.length}</div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="data-table data-table-compact"><thead><tr><th>Centre</th><th>Suburb</th><th>State</th><th>Owner</th><th>Last booking</th><th>Status</th><th></th></tr></thead><tbody>
+            ${list.length ? list.map(c => `<tr style="${c.status === 'skipped' ? 'opacity:.55' : ''}">
+              <td><a href="#" onclick="goToCentre360('${escHtml(c.centreKey)}');return false" style="color:var(--navy);${c.status === 'skipped' ? 'text-decoration:line-through' : ''}">${escHtml(c.name)}</a></td>
+              <td>${escHtml(c.suburb)}</td><td>${c.state}</td><td>${escHtml(c.owner)}</td><td>${escHtml(fmtDate(c.lastBookingDate))}</td>
+              <td>${c.status === 'visited' ? '<span class="badge" style="background:#dcfce7;color:#15803d">🎁 Visited</span>' : c.status === 'skipped' ? '<span class="badge" style="background:#f1f5f9;color:#64748b">✖ Struck off</span>' : '<span class="badge" style="background:#fee2e2;color:#b91c1c">🎄 To visit</span>'}${c.updatedByName && c.status !== 'to_visit' ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px">${escHtml(c.updatedByName)}, ${escHtml(fmtDate(c.updatedAt))}</div>` : ''}</td>
+              <td style="white-space:nowrap;text-align:right">${c.status === 'to_visit'
+                ? `<button type="button" onclick="markXmas('${c.centreKey}','visited')" style="${btn};border:1px solid #15803d;background:#fff;color:#15803d">✓ Visited</button> <button type="button" onclick="markXmas('${c.centreKey}','skipped')" style="${btn};border:1px solid var(--gray-300);background:#fff;color:var(--gray-700)">Strike off</button>`
+                : `<button type="button" onclick="markXmas('${c.centreKey}','to_visit')" style="${btn};border:1px solid var(--gray-300);background:#fff;color:var(--gray-700)">Undo</button>`}</td></tr>`).join('')
+              : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px">Nothing here.</td></tr>'}
+            </tbody></table>
+          </div>
+        </div>`;
     }
     async function loadDormantCallList() {
       const wrap = document.getElementById('dclWrap');
