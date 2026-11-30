@@ -11660,15 +11660,15 @@
         const del = t('delivered');
         const emails = (j.emails || []).map(e => {
           const et = k => e.totals?.[k]?.[w] || 0; const ed = et('delivered');
-          return `<tr style="background:var(--bg-alt,#f8fafc)"><td style="padding:6px 10px 6px 34px;font-size:12.5px">${escHtml(e.name)}${e.subject && e.subject !== e.name ? `<div style="font-size:11.5px;color:var(--text-muted)">${escHtml(e.subject)}</div>` : ''}</td><td ${td}></td><td ${td}>${et('sent')}</td><td ${td}>${pct(et('human_opened'), ed)}</td><td ${td}>${pct(et('human_clicked'), ed)}</td><td ${td}>${et('bounced') || ''}</td><td ${td}>${et('unsubscribed') || ''}</td><td></td></tr>`;
+          return `<tr class="cioj-email cioj-of-${escHtml(j.id)}" style="display:none;background:var(--bg-alt,#f8fafc)"><td style="padding:6px 10px 6px 34px;font-size:12.5px">${escHtml(e.name)}${e.subject && e.subject !== e.name ? `<div style="font-size:11.5px;color:var(--text-muted)">${escHtml(e.subject)}</div>` : ''}</td><td ${td}></td><td ${td}>${et('sent')}</td><td ${td}>${pct(et('human_opened'), ed)}</td><td ${td}>${pct(et('human_clicked'), ed)}</td><td ${td}>${et('bounced') || ''}</td><td ${td}>${et('unsubscribed') || ''}</td><td></td></tr>`;
         }).join('');
         const bad = t('bounced') || t('unsubscribed') || t('failed');
-        return `<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="const n=this.nextElementSibling;n.style.display=n.style.display==='none'?'':'none'">
+        return `<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="document.querySelectorAll('.cioj-of-${escHtml(j.id)}').forEach(n => n.style.display = n.style.display === 'none' ? '' : 'none')">
           <td style="padding:10px;font-size:13px"><span style="display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:8px;margin-right:6px;background:${j.segment === 'OSHC' ? '#e0f2fe' : '#fef3c7'};color:${j.segment === 'OSHC' ? '#0369a1' : '#92400e'}">${escHtml(j.segment)}</span><b>${escHtml(j.short.replace(/^(ECEC|OSHC)\s*/, ''))}</b><div style="font-size:11.5px;color:var(--text-muted)">${escHtml(j.detail)}</div></td>
           <td ${td}>${j.journey.started?.[w] || 0}</td><td ${td}>${t('sent')}</td><td ${td}>${pct(t('human_opened'), del)}</td><td ${td}>${pct(t('human_clicked'), del)}</td>
           <td ${td}${bad ? ' title="bounced / unsubscribed / failed"' : ''}><span style="color:${t('bounced') ? '#b91c1c' : 'inherit'}">${t('bounced') || ''}</span></td><td ${td}><span style="color:${t('unsubscribed') ? '#b91c1c' : 'inherit'}">${t('unsubscribed') || ''}</span></td>
           <td style="padding:6px 10px">${cioSpark(j.series.sent, '#f97316')}</td></tr>
-          <tr style="display:none"><td colspan="8" style="padding:0"><table style="width:100%;border-collapse:collapse">${emails || '<tr><td style="padding:8px 34px;font-size:12.5px;color:var(--text-muted)">No email numbers yet.</td></tr>'}</table></td></tr>`;
+          ${emails || `<tr class="cioj-email cioj-of-${escHtml(j.id)}" style="display:none"><td colspan="8" style="padding:8px 34px;font-size:12.5px;color:var(--text-muted)">No email numbers yet.</td></tr>`}`;
       }).join('');
       html += `<div class="admin-table-card" style="padding:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px">
         <thead><tr><th style="text-align:left;padding:8px 10px;font-size:12px;color:var(--text-muted);font-weight:600">Journey (click for each email)</th><th ${th}>Entered</th><th ${th}>Sent</th><th ${th}>Open rate</th><th ${th}>Click rate</th><th ${th}>Bounced</th><th ${th}>Unsub</th><th ${th}>Sent, 30 days</th></tr></thead>
