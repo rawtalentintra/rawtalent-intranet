@@ -2627,8 +2627,14 @@ CREATE TABLE IF NOT EXISTS lead_educators (
 CREATE INDEX IF NOT EXISTS idx_lead_educators_lead ON lead_educators(lead_id);
 -- Liam, 19/22 Nov 2026: when the educator last worked at this centre and how often
 -- (through other agencies, so a partner picks it; RT can't know).
+-- (Moved 30 Nov 2026: these now live on the lead itself, asked of the educator when the
+-- lead is added or washed. Columns left in place, unused.)
 ALTER TABLE lead_educators ADD COLUMN IF NOT EXISTS last_worked TEXT;
 ALTER TABLE lead_educators ADD COLUMN IF NOT EXISTS work_frequency TEXT;
+-- Liam, 22 Nov 2026: when the educator last worked at the centre and how often, as picks
+-- (they never remember exact dates). Replaces the free-text "Number of Shifts".
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS last_worked TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS work_frequency TEXT;
 
 -- QR Code Educator Recruitment (Liam, 13 Oct 2026): educators who scan the
 -- recruitment poster QR code in a childcare centre and fill in the landing

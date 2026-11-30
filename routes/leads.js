@@ -1,4 +1,7 @@
 const express = require('express');
+// Liam, 22 Nov 2026: picks for when/how often the educator worked at the centre.
+const LAST_WORKED = ['this_week', 'last_week', 'last_month', '2_6_months', '6_plus_months'];
+const WORK_FREQUENCY = ['once', 'a_few_times', 'consistently'];
 const router = express.Router();
 const multer = require('multer');
 const { v4: uuidv4 } = require('uuid');
@@ -154,7 +157,7 @@ router.post('/', async (req, res) => {
   try {
     const {
       centreName, streetAddress, suburb, state, centrePhone,
-      educatorName, agencyName, numberOfShifts, agencyUsage, position,
+      educatorName, agencyName, numberOfShifts, lastWorked, workFrequency, agencyUsage, position,
       contactFirstName, contactLastName, contactEmail, entryType
     } = req.body;
     if (!centreName?.trim()) return res.status(400).json({ error: 'Centre name is required' });
@@ -179,14 +182,14 @@ router.post('/', async (req, res) => {
     await getDb().execute({
       sql: `INSERT INTO leads (
               id, centre_name, street_address, suburb, state, centre_phone,
-              educator_name, agency_name, number_of_shifts, agency_usage, position,
+              educator_name, agency_name, number_of_shifts, last_worked, work_frequency, agency_usage, position,
               contact_first_name, contact_last_name, contact_email,
               submitted_by_email, submitted_by_name, assigned_workforce_partner, entry_type,
               latitude, longitude, is_regional, archived_at, archived_reason
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         id, centreName.trim(), cleanStreetAddress, suburb?.trim() || null, state || null, centrePhone?.trim() || null,
-        educatorName?.trim() || null, agencyName?.trim() || null, numberOfShifts?.trim() || null, agencyUsage || null, position || null,
+        educatorName?.trim() || null, agencyName?.trim() || null, numberOfShifts?.trim() || null, LAST_WORKED.includes(lastWorked) ? lastWorked : null, WORK_FREQUENCY.includes(workFrequency) ? workFrequency : null, agencyUsage || null, position || null,
         contactFirstName?.trim() || null, contactLastName?.trim() || null, contactEmail?.trim() || null,
         req.user.email, req.user.name || req.user.email, assignedWorkforcePartner, resolvedEntryType,
         lat, lng, isRegional, archivedReason ? new Date().toISOString() : null, archivedReason
@@ -735,7 +738,7 @@ const WORKFORCE_PARTNER_FIELDS = {
 };
 const ADMIN_FIELDS = {
   centre_name: 'centreName', street_address: 'streetAddress', suburb: 'suburb', state: 'state', centre_phone: 'centrePhone',
-  educator_name: 'educatorName', agency_name: 'agencyName', number_of_shifts: 'numberOfShifts', agency_usage: 'agencyUsage',
+  educator_name: 'educatorName', agency_name: 'agencyName', number_of_shifts: 'numberOfShifts', last_worked: 'lastWorked', work_frequency: 'workFrequency', agency_usage: 'agencyUsage',
   ...WORKFORCE_PARTNER_FIELDS
 };
 
@@ -1200,7 +1203,7 @@ router.get('/:id/educators', leadsViewAccess, async (req, res) => {
   try {
     const db = getDb();
     const tagged = (await db.execute({
-      sql: `SELECT le.id, le.candidate_user_id, le.note, le.last_worked, le.work_frequency, le.created_by, le.created_by_name, le.created_at,
+      sql: `SELECT le.id, le.candidate_user_id, le.note, le.created_by, le.created_by_name, le.created_at,
                    c.first_name, c.last_name, c.suburb,
                    c.raw->'qualifications'->0->>'qualificationName' AS qualification,
                    ${READINESS_SQL} AS readiness
@@ -1253,21 +1256,6 @@ router.post('/:id/educators', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
-
-const LAST_WORKED = ['this_week', 'this_month', '1_3_months', '3_plus_months'];
-const WORK_FREQUENCY = ['regularly', 'sometimes', 'once'];
-router.patch('/:id/educators/:tagId', async (req, res) => {
-  const b = req.body || {};
-  const sets = [], args = [];
-  if ('lastWorked' in b) { if (b.lastWorked && !LAST_WORKED.includes(b.lastWorked)) return res.status(400).json({ error: 'Bad lastWorked' }); sets.push('last_worked = ?'); args.push(b.lastWorked || null); }
-  if ('workFrequency' in b) { if (b.workFrequency && !WORK_FREQUENCY.includes(b.workFrequency)) return res.status(400).json({ error: 'Bad workFrequency' }); sets.push('work_frequency = ?'); args.push(b.workFrequency || null); }
-  if (!sets.length) return res.status(400).json({ error: 'Nothing to update' });
-  try {
-    const r = await getDb().execute({ sql: `UPDATE lead_educators SET ${sets.join(', ')} WHERE id = ? AND lead_id = ?`, args: [...args, req.params.tagId, req.params.id] });
-    if (!r.rowsAffected) return res.status(404).json({ error: 'Not found' });
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 router.delete('/:id/educators/:tagId', async (req, res) => {

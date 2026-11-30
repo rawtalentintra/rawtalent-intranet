@@ -1611,6 +1611,13 @@
         washAddOpen = null; loadWashView();
       } catch (e) { msg.textContent = e.message; }
     }
+    // Last shift / how often as picks (Liam, 22 Nov 2026). Older free-text answers stay as their own option.
+    const WASH_LAST_WORKED = [['this_week', 'This week'], ['last_week', 'Last week'], ['last_month', 'Last month'], ['2_6_months', '2-6 months ago'], ['6_plus_months', '6+ months ago']];
+    const WASH_FREQUENCY = [['once', 'Once'], ['a_few_times', 'A few times'], ['consistently', 'Consistently']];
+    function washPick(id, opts, val) {
+      const legacy = val && !opts.some(o => o[0] === val) ? `<option value="${escHtml(val)}" selected>${escHtml(val)} (typed earlier)</option>` : '';
+      return `<select id="${id}" style="font:inherit;font-weight:400;border:1px solid var(--gray-200);border-radius:6px;padding:6px 8px"><option value="">Select…</option>${legacy}${opts.map(([v, l]) => `<option value="${v}" ${val === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    }
     // Stage 1 (Liam, 6 Nov): the consultant's call with the educator about this centre.
     function washEducatorCheckHtml(l) {
       const c = l.educatorCheck || {}, ed = l.educator.name.split(' ')[0];
@@ -1619,8 +1626,8 @@
         <summary><b>Educator call</b> <span class="rf-begin" style="color:#b45309">${c.worked_here ? `${c.worked_here === 'yes' ? 'Confirmed' : 'Said they never worked here'} by ${escHtml(c.updated_by_name || 'someone')} · click to update` : `What did ${escHtml(ed)} say about this centre?`}</span></summary>
         <div class="rf-body"><div class="rf-grid">
           <div class="rf-q"><div>Did ${escHtml(ed)} work here?</div>${radios('ec-worked', [['yes', 'Yes'], ['no', 'No, remove this centre']], c.worked_here)}</div>
-          <label class="rf-q">When was their last shift there?<input id="ec-last" value="${escHtml(c.last_shift || '')}" placeholder="e.g. last Wednesday"></label>
-          <label class="rf-q">How often did they work there?<input id="ec-often" value="${escHtml(c.how_often || '')}" placeholder="e.g. weekly for 6 months"></label>
+          <label class="rf-q">When was their last shift there?${washPick('ec-last', WASH_LAST_WORKED, c.last_shift)}</label>
+          <label class="rf-q">How often did they work there?${washPick('ec-often', WASH_FREQUENCY, c.how_often)}</label>
           <label class="rf-q">Which agency did they go through?<input id="ec-agency" value="${escHtml(c.agency_used || '')}" placeholder="e.g. Z Staffing"></label>
           <div class="rf-q"><div>Were other agency educators working there?</div>${radios('ec-others', [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']], c.other_agency_educators)}</div>
           <div class="rf-q"><div>One of their favourite centres?</div>${radios('ec-fave', [['yes', 'Yes'], ['no', 'No']], c.favourite)}</div>
@@ -6553,8 +6560,12 @@
               <input type="text" id="leadAgencyName" class="form-control">
             </div>
             <div class="form-group-modal">
-              <label class="form-label-modal">Number of Shifts <span class="optional">(optional)</span></label>
-              <input type="text" id="leadNumberOfShifts" class="form-control">
+              <label class="form-label-modal">When did the educator last work there? <span class="optional">(optional)</span></label>
+              <select id="leadLastWorked" class="form-control"><option value="">Select…</option><option value="this_week">This week</option><option value="last_week">Last week</option><option value="last_month">Last month</option><option value="2_6_months">2-6 months ago</option><option value="6_plus_months">6+ months ago</option></select>
+            </div>
+            <div class="form-group-modal">
+              <label class="form-label-modal">How often did they work there? <span class="optional">(optional)</span></label>
+              <select id="leadWorkFrequency" class="form-control"><option value="">Select…</option><option value="once">Once</option><option value="a_few_times">A few times</option><option value="consistently">Consistently</option></select>
             </div>
             <div class="form-group-modal">
               <label class="form-label-modal">Agency Usage</label>
@@ -6697,7 +6708,7 @@
         centrePhone,
         educatorName: document.getElementById('leadEducatorName').value,
         agencyName: document.getElementById('leadAgencyName').value,
-        numberOfShifts: document.getElementById('leadNumberOfShifts').value,
+        lastWorked: document.getElementById('leadLastWorked').value, workFrequency: document.getElementById('leadWorkFrequency').value,
         agencyUsage,
         // Journey 1 Leads emails go to this address (services/leadJourneyService.js).
         contactEmail: document.getElementById('leadContactEmail').value.trim() || null

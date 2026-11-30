@@ -1976,8 +1976,12 @@
               <input type="text" id="centreLeadAgencyName" class="form-control">
             </div>
             <div class="form-group-modal">
-              <label class="form-label-modal">Number of Shifts <span class="optional">(optional)</span></label>
-              <input type="text" id="centreLeadNumberOfShifts" class="form-control">
+              <label class="form-label-modal">When did the educator last work there? <span class="optional">(optional)</span></label>
+              <select id="centreLeadLastWorked" class="form-control"><option value="">Select…</option><option value="this_week">This week</option><option value="last_week">Last week</option><option value="last_month">Last month</option><option value="2_6_months">2-6 months ago</option><option value="6_plus_months">6+ months ago</option></select>
+            </div>
+            <div class="form-group-modal">
+              <label class="form-label-modal">How often did they work there? <span class="optional">(optional)</span></label>
+              <select id="centreLeadWorkFrequency" class="form-control"><option value="">Select…</option><option value="once">Once</option><option value="a_few_times">A few times</option><option value="consistently">Consistently</option></select>
             </div>
             <div class="form-group-modal">
               <label class="form-label-modal">Agency Usage</label>
@@ -9440,7 +9444,7 @@
         stateSelect.insertAdjacentHTML('beforeend', AU_STATES.map(s => `<option value="${s}">${s}</option>`).join(''));
       }
       ['centreLeadCentreName', 'centreLeadSuburb', 'centreLeadStreetAddress', 'centreLeadCentrePhone', 'centreLeadContactEmail',
-       'centreLeadEducatorName', 'centreLeadAgencyName', 'centreLeadNumberOfShifts', 'centreLeadNotesForPartner'
+       'centreLeadEducatorName', 'centreLeadAgencyName', 'centreLeadLastWorked', 'centreLeadWorkFrequency', 'centreLeadNotesForPartner'
       ].forEach(id => { document.getElementById(id).value = ''; });
       document.getElementById('centreLeadState').value = '';
       document.getElementById('centreLeadAgencyUsage').value = '';
@@ -9563,7 +9567,7 @@
         centrePhone,
         educatorName: document.getElementById('centreLeadEducatorName').value,
         agencyName: document.getElementById('centreLeadAgencyName').value,
-        numberOfShifts: document.getElementById('centreLeadNumberOfShifts').value,
+        lastWorked: document.getElementById('centreLeadLastWorked').value, workFrequency: document.getElementById('centreLeadWorkFrequency').value,
         agencyUsage,
         contactEmail: document.getElementById('centreLeadContactEmail').value.trim() || null,
         // Distinguishes this from a consultant's "Submit Lead" vetting-call
@@ -19891,7 +19895,9 @@
           ${row('Submitted by', lead.submitted_by_name || lead.submitted_by_email)}
           ${row('Submitted', fmtDate(lead.created_at))}
           ${row('Educator', lead.educator_name)}
-          ${row('Shifts worked', lead.number_of_shifts)}
+          ${row('Last worked there', LEAD_LAST_WORKED_LABELS[lead.last_worked] || null)}
+          ${row('How often', LEAD_FREQUENCY_LABELS[lead.work_frequency] || null)}
+          ${lead.number_of_shifts && !lead.work_frequency ? row('Shifts worked', lead.number_of_shifts) : ''}
           ${row('Agency name', lead.agency_name)}
           ${row('Agency usage', LEAD_AGENCY_USAGE_LABELS[lead.agency_usage] || lead.agency_usage)}
         </div>
@@ -20005,13 +20011,8 @@
       documents: { bg: '#fef3c7', color: '#b45309', label: 'Documents need attention' },
       unknown: { bg: '#f3f4f6', color: '#4b5563', label: 'Not found in RT' }
     };
-    const LE_LAST_WORKED = [['this_week','This week'],['this_month','This month'],['1_3_months','1-3 months ago'],['3_plus_months','3+ months ago']];
-    const LE_FREQUENCY = [['regularly','Regularly'],['sometimes','Sometimes'],['once','Once or twice']];
-    async function setLeadEducatorField(tagId, field, value, leadId) {
-      const r = await fetch(`/api/leads/${encodeURIComponent(leadId)}/educators/${encodeURIComponent(tagId)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [field]: value }) });
-      if (!r.ok) return toast('Could not save', 'error');
-      toast('Saved', 'success');
-    }
+    const LEAD_LAST_WORKED_LABELS = { this_week: 'This week', last_week: 'Last week', last_month: 'Last month', '2_6_months': '2-6 months ago', '6_plus_months': '6+ months ago' };
+    const LEAD_FREQUENCY_LABELS = { once: 'Once', a_few_times: 'A few times', consistently: 'Consistently' };
     let leadEducatorsState = { tagged: [], suggestion: null };
     let leadEducatorSearchTimer = null;
     const cleanPersonName = n => String(n || '').replace(/\s+/g, ' ').trim();
@@ -20045,10 +20046,6 @@
               <div style="font-weight:600;color:var(--navy)">${escHtml(cleanPersonName([t.first_name, t.last_name].filter(Boolean).join(' ')) || 'Educator #' + t.candidate_user_id)}
                 <span style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;background:${b.bg};color:${b.color}">${b.label}</span></div>
               <div style="font-size:12px;color:var(--text-muted)">${escHtml([t.qualification, t.suburb].filter(Boolean).join(' · '))}${t.note ? ' — ' + escHtml(t.note) : ''}</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin:5px 0 3px">
-                <select ${canEdit ? '' : 'disabled'} style="font-size:12px;padding:3px 6px" onchange="leadEducatorsState.tagged.find(x=>x.id==='${t.id}').last_worked=this.value;setLeadEducatorField('${t.id}','lastWorked',this.value,currentLeadDetailId)"><option value="">Last worked here: ?</option>${LE_LAST_WORKED.map(([v, l]) => `<option value="${v}" ${t.last_worked === v ? 'selected' : ''}>Last worked: ${l}</option>`).join('')}</select>
-                <select ${canEdit ? '' : 'disabled'} style="font-size:12px;padding:3px 6px" onchange="leadEducatorsState.tagged.find(x=>x.id==='${t.id}').work_frequency=this.value;setLeadEducatorField('${t.id}','workFrequency',this.value,currentLeadDetailId)"><option value="">How often: ?</option>${LE_FREQUENCY.map(([v, l]) => `<option value="${v}" ${t.work_frequency === v ? 'selected' : ''}>Works here: ${l}</option>`).join('')}</select>
-              </div>
               <div style="font-size:11px;color:var(--text-muted)">Tagged by ${escHtml(t.created_by_name || t.created_by || 'Unknown')} · ${fmtDate(t.created_at)}</div>
             </div>
             ${canEdit && (mine || currentUserRole === 'admin' || currentUserRole === 'super_admin') ? `<button class="action-btn delete" style="padding:2px 8px;font-size:10.5px" onclick="removeLeadEducatorTag('${t.id}')">Remove</button>` : ''}

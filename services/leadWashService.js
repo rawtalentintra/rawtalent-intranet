@@ -115,6 +115,12 @@ async function saveEducatorCheck(leadId, body, user) {
           ON CONFLICT (lead_id) DO UPDATE SET ${cols.map(c => `${c} = EXCLUDED.${c}`).join(', ')}, updated_by_email = EXCLUDED.updated_by_email, updated_by_name = EXCLUDED.updated_by_name, updated_at = now()`,
     args: [leadId, ...vals, user.email || null, user.name || null]
   });
+  // Picks (Liam, 22 Nov 2026) also go on the lead, so the lead page shows them.
+  const LW = ['this_week', 'last_week', 'last_month', '2_6_months', '6_plus_months'], FQ = ['once', 'a_few_times', 'consistently'];
+  if (LW.includes(body.lastShift) || FQ.includes(body.howOften)) {
+    await db.execute({ sql: 'UPDATE leads SET last_worked = coalesce(?, last_worked), work_frequency = coalesce(?, work_frequency), updated_at = now() WHERE id = ?',
+      args: [LW.includes(body.lastShift) ? body.lastShift : null, FQ.includes(body.howOften) ? body.howOften : null, leadId] });
+  }
   if (body.agencyUsage && ['target_temp', 'high_agency_user'].includes(body.agencyUsage)) {
     await db.execute({ sql: 'UPDATE leads SET agency_usage = ?, updated_at = now() WHERE id = ?', args: [body.agencyUsage, leadId] });
   }
