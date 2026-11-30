@@ -14116,7 +14116,7 @@
       mapboxgl.accessToken = mapboxTokenCache.token;
       await new Promise(requestAnimationFrame);
       if (mapEl !== document.getElementById('emMap')) return;
-      emMapInstance = new mapboxgl.Map({ container: 'emMap', style: 'mapbox://styles/mapbox/streets-v12', center: [144.96, -37.81], zoom: 8 });
+      emMapInstance = new mapboxgl.Map({ cooperativeGestures: true, container: 'emMap', style: 'mapbox://styles/mapbox/streets-v12', center: [144.96, -37.81], zoom: 8 });
       emMapInstance.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
       emMapInstance.resize();
       emMapInstance.once('load', paint);
@@ -14395,6 +14395,7 @@
 
       const center = data.pods[0].centroid;
       micropodsMapInstance = new mapboxgl.Map({
+        cooperativeGestures: true, // page scroll scrolls the page; ⌘/Ctrl + scroll zooms (Joy, 30 Nov)
         container: 'micropodsMap',
         style: 'mapbox://styles/mapbox/streets-v12',
         center: [center.lng, center.lat],
@@ -14581,6 +14582,7 @@
       if (mapEl !== document.getElementById('micropodDetailMap')) return;
 
       micropodsHeatmapInstance = new mapboxgl.Map({
+        cooperativeGestures: true, // page scroll scrolls the page; ⌘/Ctrl + scroll zooms (Joy, 30 Nov)
         container: 'micropodDetailMap',
         style: 'mapbox://styles/mapbox/streets-v12',
         center: [points[0].lng, points[0].lat],
@@ -14984,6 +14986,7 @@
       if (mapEl !== document.getElementById('micropodDetailMap')) return;
 
       micropodsHeatmapInstance = new mapboxgl.Map({
+        cooperativeGestures: true, // page scroll scrolls the page; ⌘/Ctrl + scroll zooms (Joy, 30 Nov)
         container: 'micropodDetailMap',
         style: 'mapbox://styles/mapbox/streets-v12',
         center: [pod.centroid.lng, pod.centroid.lat],
@@ -17404,6 +17407,7 @@
       const coords = [data.startCoord, ...data.stops.map(s => ({ lat: s.latitude, lng: s.longitude }))];
       if (routeMapInstance) { routeMapInstance.remove(); routeMapInstance = null; }
       routeMapInstance = new mapboxgl.Map({
+        cooperativeGestures: true, // page scroll scrolls the page; ⌘/Ctrl + scroll zooms (Joy, 30 Nov)
         container: 'routeMap',
         style: 'mapbox://styles/mapbox/streets-v12',
         center: [coords[0].lng, coords[0].lat],
