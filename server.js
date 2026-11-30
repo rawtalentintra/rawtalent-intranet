@@ -490,8 +490,9 @@ async function maybeRunNightlyCandidatesSync() {
     if (state?.started_at && Date.now() - new Date(state.started_at).getTime() < 90 * 60 * 1000) return;
     console.log('Starting daytime RT candidates sync…');
     try {
-      const { count, durationMs } = await rtCandidatesSync.syncAllCandidates('daytime');
+      const { count, durationMs, startedAt } = await rtCandidatesSync.syncAllCandidates('daytime');
       console.log(`Daytime RT candidates sync complete — ${count} candidates in ${Math.round(durationMs / 1000)}s.`);
+      await rtCandidatesSync.refreshSkippedPipeline(startedAt).catch(err => console.error('RT skipped-pipeline refresh failed:', err.message));
     } catch (err) { console.error('Daytime RT candidates sync failed:', err.message); }
     return;
   }

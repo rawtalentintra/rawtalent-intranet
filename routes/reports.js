@@ -99,7 +99,7 @@ router.post('/candidates/sync', requireSuperAdmin, async (req, res) => {
       return res.status(409).json({ error: 'A sync is already in progress.' });
     }
     rtCandidatesSync.syncAllCandidates(req.user.email)
-      .then(() => rtCandidatesSync.refreshStaleCandidates())
+      .then(r => rtCandidatesSync.refreshSkippedPipeline(r.startedAt).then(() => rtCandidatesSync.refreshStaleCandidates()))
       .catch(err => console.error('Manual RT candidates sync error:', err.message));
     res.json({ started: true });
   } catch (err) {

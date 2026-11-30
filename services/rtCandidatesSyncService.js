@@ -162,7 +162,7 @@ async function syncAllCandidates(triggeredBy) {
     args: [finishedAt.toISOString(), candidates.length, finishedAt.getTime() - startedAt.getTime(), partialNote]
   });
 
-  return { count: candidates.length, durationMs: finishedAt.getTime() - startedAt.getTime(), failedPages };
+  return { count: candidates.length, durationMs: finishedAt.getTime() - startedAt.getTime(), failedPages, startedAt };
 }
 
 // RT's paged candidate list fails on the same ~80 pages every night (see
@@ -226,4 +226,24 @@ async function refreshStaleCandidates({ olderThanHours = 20 } = {}) {
   } finally { staleRefreshRunning = false; }
 }
 
-module.exports = { syncAllCandidates, getSyncState, isSyncRunning, refreshStaleCandidates, fetchCandidatesLive, upsertCandidates };
+// After a daytime sync (Joy, 30 Nov 2026: RT showed 30 VIC Awaiting Activation, HeartBeat 28).
+// RT's paged list skips the same ~80 pages every run, so people on them only refreshed at night.
+// Re-fetch by id everyone this sync missed who is still in the pipeline (not Do Not Use / Not
+// Interested, still active): a few hundred, a few minutes.
+async function refreshSkippedPipeline(since) {
+  if (staleRefreshRunning) return { skipped: true };
+  staleRefreshRunning = true;
+  try {
+    const ids = (await getDb().execute({
+      sql: `SELECT user_id FROM rt_candidates_cache
+            WHERE is_deleted IS NOT TRUE AND is_active = true AND coalesce(status, -1) NOT IN (4, 8) AND synced_at < ?
+            ORDER BY synced_at`,
+      args: [new Date(since).toISOString()]
+    })).rows.map(r => r.user_id);
+    const { candidates, failed } = await fetchCandidatesLive(ids);
+    console.log(`RT skipped-pipeline refresh: ${candidates.length}/${ids.length} refreshed by id, ${failed.length} failed.`);
+    return { missed: ids.length, refreshed: candidates.length, failed: failed.length };
+  } finally { staleRefreshRunning = false; }
+}
+
+module.exports = { refreshSkippedPipeline, syncAllCandidates, getSyncState, isSyncRunning, refreshStaleCandidates, fetchCandidatesLive, upsertCandidates };
