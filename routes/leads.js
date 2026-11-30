@@ -1200,7 +1200,7 @@ router.get('/:id/educators', leadsViewAccess, async (req, res) => {
   try {
     const db = getDb();
     const tagged = (await db.execute({
-      sql: `SELECT le.id, le.candidate_user_id, le.note, le.created_by, le.created_by_name, le.created_at,
+      sql: `SELECT le.id, le.candidate_user_id, le.note, le.last_worked, le.work_frequency, le.created_by, le.created_by_name, le.created_at,
                    c.first_name, c.last_name, c.suburb,
                    c.raw->'qualifications'->0->>'qualificationName' AS qualification,
                    ${READINESS_SQL} AS readiness
@@ -1253,6 +1253,21 @@ router.post('/:id/educators', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+const LAST_WORKED = ['this_week', 'this_month', '1_3_months', '3_plus_months'];
+const WORK_FREQUENCY = ['regularly', 'sometimes', 'once'];
+router.patch('/:id/educators/:tagId', async (req, res) => {
+  const b = req.body || {};
+  const sets = [], args = [];
+  if ('lastWorked' in b) { if (b.lastWorked && !LAST_WORKED.includes(b.lastWorked)) return res.status(400).json({ error: 'Bad lastWorked' }); sets.push('last_worked = ?'); args.push(b.lastWorked || null); }
+  if ('workFrequency' in b) { if (b.workFrequency && !WORK_FREQUENCY.includes(b.workFrequency)) return res.status(400).json({ error: 'Bad workFrequency' }); sets.push('work_frequency = ?'); args.push(b.workFrequency || null); }
+  if (!sets.length) return res.status(400).json({ error: 'Nothing to update' });
+  try {
+    const r = await getDb().execute({ sql: `UPDATE lead_educators SET ${sets.join(', ')} WHERE id = ? AND lead_id = ?`, args: [...args, req.params.tagId, req.params.id] });
+    if (!r.rowsAffected) return res.status(404).json({ error: 'Not found' });
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 router.delete('/:id/educators/:tagId', async (req, res) => {

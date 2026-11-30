@@ -2625,6 +2625,10 @@ CREATE TABLE IF NOT EXISTS lead_educators (
   UNIQUE (lead_id, candidate_user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_lead_educators_lead ON lead_educators(lead_id);
+-- Liam, 19/22 Nov 2026: when the educator last worked at this centre and how often
+-- (through other agencies, so a partner picks it; RT can't know).
+ALTER TABLE lead_educators ADD COLUMN IF NOT EXISTS last_worked TEXT;
+ALTER TABLE lead_educators ADD COLUMN IF NOT EXISTS work_frequency TEXT;
 
 -- QR Code Educator Recruitment (Liam, 13 Oct 2026): educators who scan the
 -- recruitment poster QR code in a childcare centre and fill in the landing
