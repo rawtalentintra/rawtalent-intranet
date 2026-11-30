@@ -189,7 +189,11 @@ router.get('/', async (req, res) => {
         rt: m ? { userId: m.uid, status: RT_STATUS_LABELS[m.status] || m.status_name || m.status, obStatus: m.ob_status, obStep: m.ob_step, obStepName: OB_STEPS[m.ob_step] || null } : null
       };
     });
-    const assignees = (await db.execute({ sql: "SELECT email, name FROM users WHERE active = true AND role IN ('admin','super_admin') ORDER BY name", args: [] })).rows;
+    // Operations only (Joy, 30 Nov 2026): Sophia and everyone under her in the Our Team org chart.
+    const assignees = (await db.execute({ sql: `WITH RECURSIVE ops AS (
+        SELECT id, name, email FROM team_members WHERE lower(email) = 'sophia@rawtalent.com.au' AND coalesce(status,'active') = 'active'
+        UNION SELECT m.id, m.name, m.email FROM team_members m JOIN ops ON m.manager_id = ops.id WHERE coalesce(m.status,'active') = 'active')
+      SELECT DISTINCT ops.email, ops.name FROM ops JOIN users u ON lower(u.email) = lower(ops.email) AND u.active = true ORDER BY ops.name`, args: [] })).rows;
     res.json({ referrals: out, assignees, centres: centres.map(c => ({ key: c.centreKey, name: c.name, state: c.state })), formKeyConfigured: !!(process.env.QR_FORM_KEY || '').trim() });
   } catch (err) {
     res.status(500).json({ error: err.message });
