@@ -3425,3 +3425,13 @@ CREATE TABLE IF NOT EXISTS christmas_visits (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 ALTER TABLE christmas_visits ENABLE ROW LEVEL SECURITY;
+
+-- Customer.io journey metrics (Desktop "Journeys" page + Joy's 8am Slack report, 1 Dec 2026).
+-- One snapshot per Melbourne day; reported_at stops a redeploy re-sending the report.
+CREATE TABLE IF NOT EXISTS cio_journey_snapshots (
+  day DATE PRIMARY KEY,
+  generated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data JSONB NOT NULL,
+  reported_at TIMESTAMPTZ
+);
+ALTER TABLE cio_journey_snapshots ENABLE ROW LEVEL SECURITY;

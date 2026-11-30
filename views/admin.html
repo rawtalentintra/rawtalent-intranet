@@ -328,6 +328,9 @@
         <div class="admin-nav-item" onclick="showSection('report-clients', this)">
           <span class="admin-nav-icon">🏢</span> Centres
         </div>
+        <div class="admin-nav-item super-admin-only" style="display:none" onclick="showSection('cio-journeys', this)">
+          <span class="admin-nav-icon">✉️</span> Email Journeys
+        </div>
       </div>
       <div class="admin-nav-section">
         <div class="admin-nav-label" onclick="toggleNavSection(this)">Onboarding</div>
@@ -1080,6 +1083,28 @@
            super_admin + Liam only. Data from /api/wfp-reports (services/wfpReportService.js). -->
       <!-- RTO Lookup (Sophia, 21 Oct): training.gov.au data inside HeartBeat, read-only. -->
       <!-- Weekly security report (Joy → Liam, 22 Oct). super_admin only. -->
+      <!-- Customer.io journeys dashboard (Joy, 1 Dec 2026). Joy only for now. -->
+      <template id="__lazy_cio_journeys">
+      <div class="admin-section" id="section-cio-journeys">
+        <div class="admin-header">
+          <div>
+            <div class="admin-page-title">Email Journeys</div>
+            <div class="admin-page-sub">Live numbers from Customer.io for every running journey: who entered, emails sent, opens, clicks, bounces and unsubscribes. A summary of yesterday is sent to you on Slack at 8am each day.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <select id="cioJWindow" class="form-control" style="max-width:150px" onchange="renderCioJourneys()">
+              <option value="yesterday">Yesterday</option><option value="today">Today so far</option><option value="d7" selected>Last 7 days</option><option value="d30">Last 30 days</option>
+            </select>
+            <select id="cioJSegment" class="form-control" style="max-width:130px" onchange="renderCioJourneys()">
+              <option value="">ECEC + OSHC</option><option value="ECEC">ECEC</option><option value="OSHC">OSHC</option>
+            </select>
+            <button class="btn-secondary" onclick="loadCioJourneys(true)">Refresh</button>
+            <button class="btn-secondary" onclick="sendCioJourneyReport(this)">Send me today's report</button>
+          </div>
+        </div>
+        <div id="cioJBody"><div style="color:var(--text-muted);font-size:13px">Loading from Customer.io… (first load takes about 20 seconds)</div></div>
+      </div>
+      </template>
       <template id="__lazy_security_report">
       <div class="admin-section" id="section-security-report">
         <div class="admin-header">
@@ -5595,6 +5620,13 @@
         WebexCallNotes.summary(openCallId, '');
       }
 
+      // ?section=cio-journeys (Joy's 8am journeys Slack report links here).
+      const openSectionId = new URLSearchParams(location.search).get('section');
+      if (openSectionId === 'cio-journeys') {
+        history.replaceState(null, '', location.pathname);
+        showSection('cio-journeys', document.querySelector(`[onclick*="showSection('cio-journeys'"]`));
+      }
+
       const openCalibrationId = new URLSearchParams(location.search).get('calibration');
       if (openCalibrationId) {
         showSection('calls', document.querySelector(`[onclick*="showSection('calls'"]`));
@@ -7097,7 +7129,7 @@
     // Call Analysis and Insights (bottom of WFP Performance) opened to Sophia (Joy, 2026-11-06).
     const CALL_INSIGHTS_VIEWERS = ['sophia@rawtalent.com.au'];
     function canSeeWfpPerformanceSection() { return canSeeWfpPerformance() || currentUserRole === 'workforce_partner' || CALL_INSIGHTS_VIEWERS.includes(String(currentUserEmail || '').toLowerCase()); }
-    const superAdminSections = ['users', 'logs', 'sources', 'role-permissions', 'meetings', 'rt-api-reference', 'task-reports', 'wfp-performance', 'first-shift', 'qr-referrals', 'wfp-report', 'security-report'];
+    const superAdminSections = ['users', 'logs', 'sources', 'role-permissions', 'meetings', 'rt-api-reference', 'task-reports', 'wfp-performance', 'first-shift', 'qr-referrals', 'wfp-report', 'security-report', 'cio-journeys'];
 
     function showSection(id, el) {
       // EDUCATOR_OUTREACH_ENABLED is a kill-switch, not the normal gate —
@@ -7231,6 +7263,7 @@
       if (id === 'qr-referrals') loadQrReferrals();
       if (id === 'wfp-report') initWfpReport();
       if (id === 'security-report') loadSecurityReport();
+      if (id === 'cio-journeys') loadCioJourneys();
       if (id === 'oshc-ready') loadOshcReady();
       setTimeout(applyRtBanners, 0);
       if (id.startsWith('report-')) loadReportData(id.replace('report-', ''));
@@ -11573,6 +11606,76 @@
 
 
     // ── Security Report (super_admin) ─────────────────────────────────────
+    // ── Email Journeys (Customer.io) ─────────────────────────────
+    let cioJData = null;
+    async function loadCioJourneys(refresh) {
+      const box = document.getElementById('cioJBody'); if (!box) return;
+      if (refresh) box.innerHTML = '<div style="color:var(--text-muted);font-size:13px">Refreshing from Customer.io…</div>';
+      try {
+        const r = await fetch('/api/cio-journeys' + (refresh ? '?refresh=1' : ''));
+        const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not load');
+        cioJData = d; renderCioJourneys();
+      } catch (e) { box.innerHTML = `<div style="color:#b91c1c;font-size:13px">${escHtml(e.message)}</div>`; }
+    }
+    async function sendCioJourneyReport(btn) {
+      btn.disabled = true; const t = btn.textContent; btn.textContent = 'Sending…';
+      try { const r = await fetch('/api/cio-journeys/report/test', { method: 'POST' }); const d = await r.json(); if (!r.ok) throw new Error(d.error); btn.textContent = 'Sent to your Slack ✓'; }
+      catch (e) { alert(e.message); btn.textContent = t; }
+      setTimeout(() => { btn.textContent = t; btn.disabled = false; }, 4000);
+    }
+    function cioSpark(a, color) {
+      a = (a || []).slice(-30); if (!a.length) return '';
+      const w = 120, h = 28, max = Math.max(1, ...a);
+      const pts = a.map((v, i) => `${(i / Math.max(1, a.length - 1)) * w},${h - 2 - (v / max) * (h - 4)}`).join(' ');
+      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block"><polyline fill="none" stroke="${color}" stroke-width="1.6" points="${pts}"/></svg>`;
+    }
+    function renderCioJourneys() {
+      const box = document.getElementById('cioJBody'); if (!box || !cioJData) return;
+      const d = cioJData;
+      const w = document.getElementById('cioJWindow')?.value || 'd7';
+      const seg = document.getElementById('cioJSegment')?.value || '';
+      const wl = { yesterday: 'yesterday', today: 'today so far', d7: 'last 7 days', d30: 'last 30 days' }[w];
+      const pct = (a, b) => b ? Math.round((a / b) * 100) + '%' : '–';
+      const js = d.journeys.filter(j => !seg || j.segment === seg);
+      const T = k => js.reduce((s, j) => s + (j.totals[k]?.[w] || 0), 0);
+      const started = js.reduce((s, j) => s + (j.journey.started?.[w] || 0), 0);
+      const tile = (label, val, sub, warn) => `<div class="admin-table-card" style="padding:14px 16px;min-width:130px;flex:1"><div style="font-size:11.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em">${label}</div><div style="font-size:24px;font-weight:700;color:${warn ? '#b91c1c' : 'var(--navy)'}">${val}</div><div style="font-size:12px;color:var(--text-muted)">${sub || '&nbsp;'}</div></div>`;
+      const delivered = T('delivered');
+      const when = new Date(d.generatedAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      let html = `<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px">Showing ${wl} · updated ${escHtml(when)} · ${js.length} running journeys</div>`;
+      html += `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+        ${tile('Entered', started, 'people who started a journey')}
+        ${tile('Sent', T('sent'), `${delivered} delivered`)}
+        ${tile('Open rate', pct(T('human_opened'), delivered), `${T('human_opened')} opened`)}
+        ${tile('Click rate', pct(T('human_clicked'), delivered), `${T('human_clicked')} clicked`)}
+        ${tile('Bounced', T('bounced'), pct(T('bounced'), T('sent')) + ' of sent', T('bounced') > 0)}
+        ${tile('Unsubscribed', T('unsubscribed'), T('spammed') ? `${T('spammed')} spam complaint(s)` : '', T('unsubscribed') > 0 || T('spammed') > 0)}
+      </div>`;
+      const flags = d.flags.filter(f => !seg || f.startsWith(seg));
+      html += `<div class="admin-table-card" style="padding:12px 18px;margin-bottom:14px"><div class="sd-card-title" style="margin-bottom:6px">${flags.length ? '⚠️ Needs a look' : '✅ Nothing unusual yesterday'}</div>${flags.map(f => `<div style="font-size:13px">• ${escHtml(f)}</div>`).join('')}${(d.errors || []).map(e => `<div style="font-size:13px;color:#b91c1c">• Couldn't read ${escHtml(e.name)}: ${escHtml(e.error)}</div>`).join('')}</div>`;
+      const th = 'style="text-align:right;padding:8px 10px;font-size:12px;color:var(--text-muted);font-weight:600;white-space:nowrap"';
+      const td = 'style="text-align:right;padding:8px 10px;font-size:13px"';
+      const rows = js.map(j => {
+        const t = k => j.totals[k]?.[w] || 0;
+        const del = t('delivered');
+        const emails = (j.emails || []).map(e => {
+          const et = k => e.totals?.[k]?.[w] || 0; const ed = et('delivered');
+          return `<tr style="background:var(--bg-alt,#f8fafc)"><td style="padding:6px 10px 6px 34px;font-size:12.5px">${escHtml(e.name)}${e.subject && e.subject !== e.name ? `<div style="font-size:11.5px;color:var(--text-muted)">${escHtml(e.subject)}</div>` : ''}</td><td ${td}></td><td ${td}>${et('sent')}</td><td ${td}>${pct(et('human_opened'), ed)}</td><td ${td}>${pct(et('human_clicked'), ed)}</td><td ${td}>${et('bounced') || ''}</td><td ${td}>${et('unsubscribed') || ''}</td><td></td></tr>`;
+        }).join('');
+        const bad = t('bounced') || t('unsubscribed') || t('failed');
+        return `<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="const n=this.nextElementSibling;n.style.display=n.style.display==='none'?'':'none'">
+          <td style="padding:10px;font-size:13px"><span style="display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:8px;margin-right:6px;background:${j.segment === 'OSHC' ? '#e0f2fe' : '#fef3c7'};color:${j.segment === 'OSHC' ? '#0369a1' : '#92400e'}">${escHtml(j.segment)}</span><b>${escHtml(j.short.replace(/^(ECEC|OSHC)\s*/, ''))}</b><div style="font-size:11.5px;color:var(--text-muted)">${escHtml(j.detail)}</div></td>
+          <td ${td}>${j.journey.started?.[w] || 0}</td><td ${td}>${t('sent')}</td><td ${td}>${pct(t('human_opened'), del)}</td><td ${td}>${pct(t('human_clicked'), del)}</td>
+          <td ${td}${bad ? ' title="bounced / unsubscribed / failed"' : ''}><span style="color:${t('bounced') ? '#b91c1c' : 'inherit'}">${t('bounced') || ''}</span></td><td ${td}><span style="color:${t('unsubscribed') ? '#b91c1c' : 'inherit'}">${t('unsubscribed') || ''}</span></td>
+          <td style="padding:6px 10px">${cioSpark(j.series.sent, '#f97316')}</td></tr>
+          <tr style="display:none"><td colspan="8" style="padding:0"><table style="width:100%;border-collapse:collapse">${emails || '<tr><td style="padding:8px 34px;font-size:12.5px;color:var(--text-muted)">No email numbers yet.</td></tr>'}</table></td></tr>`;
+      }).join('');
+      html += `<div class="admin-table-card" style="padding:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px">
+        <thead><tr><th style="text-align:left;padding:8px 10px;font-size:12px;color:var(--text-muted);font-weight:600">Journey (click for each email)</th><th ${th}>Entered</th><th ${th}>Sent</th><th ${th}>Open rate</th><th ${th}>Click rate</th><th ${th}>Bounced</th><th ${th}>Unsub</th><th ${th}>Sent, 30 days</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="8" style="padding:14px;color:var(--text-muted);font-size:13px">No running journeys.</td></tr>'}</tbody></table></div>`;
+      html += `<div style="font-size:11.5px;color:var(--text-muted);margin-top:10px">Open and click rates use real people only (Customer.io's "human" numbers, which leave out Apple Mail privacy pre-opens and link scanners), divided by delivered. Read-only: nothing here changes Customer.io.</div>`;
+      box.innerHTML = html;
+    }
     async function loadSecurityReport(r) {
       const box = document.getElementById('secReportBody'); if (!box) return;
       try {

@@ -266,6 +266,31 @@ app.get('/api/oshc-ready', async (req, res) => {
     res.json({ counts, people });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+// Customer.io journeys dashboard (services/cioJourneyReportService.js) — Joy only for now.
+app.get('/api/cio-journeys', async (req, res) => {
+  if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
+  try { res.json(await require('./services/cioJourneyReportService').latest({ refresh: req.query.refresh === '1' })); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.get('/api/cio-journeys/history', async (req, res) => {
+  if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
+  try { res.json(await require('./services/cioJourneyReportService').history()); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/cio-journeys/report/test', async (req, res) => {
+  if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
+  try { res.json(await require('./services/cioJourneyReportService').runDailyReport({ force: true, to: [req.user.email] })); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+// Read-only probe of Customer.io App API campaign paths (super_admin), for checking response shapes.
+app.get('/api/cio-journeys/probe', async (req, res) => {
+  if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
+  const p = String(req.query.path || '');
+  if (!/^\/v1\/campaigns(\/[\w/]*)?$/.test(p)) return res.status(400).json({ error: 'Only /v1/campaigns paths' });
+  const { path, ...params } = req.query;
+  try { res.json(await require('./services/cioJourneyReportService')._get(p, params)); }
+  catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
 // Weekly security report (services/securityReportService.js) — Joy only.
 app.get('/api/security-reports', async (req, res) => {
   if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
@@ -745,6 +770,11 @@ async function start() {
     // One-off (17 Nov 2026): delete the test 'Elevation' first booking request post from #daily-check-in.
     setTimeout(() => require('./services/firstBookingRequestService').cleanupTestPost(), 45 * 1000);
     setInterval(runFirstBookingAlerts, 10 * 60 * 1000);
+    // Customer.io journeys daily report (Joy, 1 Dec 2026): Slack DM from 8am Melbourne, once a day.
+    const runJourneyReport = () => require('./services/cioJourneyReportService').runDailyReport()
+      .then(r => { if (r && r.sent) console.log('Journey report:', JSON.stringify(r)); })
+      .catch(err => console.error('Journey report error:', err.message));
+    setInterval(runJourneyReport, 15 * 60 * 1000);
     // JobAdder keep-alive (17 Nov 2026): refresh the token at least daily so it can't expire unused.
     const runJobAdderKeepAlive = () => require('./services/jobAdderService').keepAlive()
       .then(r => { if (r !== 'fresh' && r !== 'not_configured') console.log('JobAdder keep-alive:', r); })
