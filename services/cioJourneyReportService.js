@@ -77,15 +77,13 @@ async function campaignData(c, start, end) {
   const params = { version: 2, res: 'days', tz: TZ, start, end };
   const m = await get(`/v1/campaigns/${c.id}/metrics`, params);
   // Journey entries/finishes (separate endpoint on the public API).
-  let jm = m.journey_metrics || null;
-  if (!jm) {
-    try {
-      const j = await get(`/v1/campaigns/${c.id}/journey_metrics`, { standardized_params: 'true', version: 2, res: 'days', tz: TZ, start, end });
-      jm = j.data || j.journey_metrics || j;
-    } catch (e) {
-      try { const j = await get(`/v1/campaigns/${c.id}/journey_metrics`, { resolution: 'days', tz: TZ, start_time: start, end_time: end }); jm = j.data || j; } catch { jm = null; }
-    }
-  }
+  // Public App API shape: resolution=days, start/end in Unix seconds; it adds a day
+  // to end itself, so pass today's Melbourne midnight to make today the last bucket.
+  let jm = null;
+  try {
+    const j = await get(`/v1/campaigns/${c.id}/journey_metrics`, { resolution: 'days', tz: TZ, start, end: melbMidnightUnix(0) });
+    jm = j.journey_metric || j.journey_metrics || j.data || null;
+  } catch { jm = null; }
   // Per-email numbers.
   let actions = [];
   try { actions = await listActions(c.id); } catch { actions = []; }
