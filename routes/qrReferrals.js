@@ -284,9 +284,34 @@ router.put('/:id', async (req, res) => {
   }
   if (!sets.length) return res.status(400).json({ error: 'Nothing to update' });
   try {
+    const before = (await getDb().execute({ sql: 'SELECT assigned_to_email FROM qr_referrals WHERE id = ?', args: [req.params.id] })).rows[0];
     const r = await getDb().execute({ sql: `UPDATE qr_referrals SET ${sets.join(', ')}, updated_at = now() WHERE id = ? RETURNING *`, args: [...args, req.params.id] });
     if (!r.rows[0]) return res.status(404).json({ error: 'Not found' });
-    res.json(r.rows[0]);
+    const row = r.rows[0];
+    // Newly assigned to a consultant (Joy, 30 Nov 2026): they can't see this page, so they get a
+    // HeartBeat task with what they need to make the call.
+    const to = String(row.assigned_to_email || '').toLowerCase();
+    if (to && to !== String(before && before.assigned_to_email || '').toLowerCase()) {
+      const name = [row.first_name, row.last_name].filter(Boolean).join(' ');
+      const description = [
+        `${name} scanned a RawTalent QR code and registered. Please call them.`,
+        '',
+        `Phone: ${row.phone || 'not given'}`,
+        `Email: ${row.email || 'not given'}`,
+        `Qualification: ${row.qualification || 'not given'}`,
+        `Scanned at: ${row.centre_name_entered || 'not given'}`,
+        row.rt_user_id ? `RT educator #${row.rt_user_id}` : 'Not matched to an RT educator yet',
+        '',
+        'On the call: check where they scanned the code, their experience and availability, and help them finish onboarding. Then tell Sophia how it went so she can update the referral.'
+      ].join('\n');
+      require('./tasks').createTask({
+        departmentId: 'onboarding', title: `QR referral: call ${name}`, description, priority: 'high',
+        assignedToEmails: [to], dueDate: new Date(Date.now() + 864e5).toISOString().slice(0, 10),
+        linkedCandidates: row.rt_user_id ? [{ userId: Number(row.rt_user_id), name, phone: row.phone || null, email: row.email || null }] : [],
+        createdByEmail: req.user.email, createdByName: req.user.name || req.user.email
+      }).catch(e => console.error('[qr-referrals] assign task failed:', e.message));
+    }
+    res.json(row);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
