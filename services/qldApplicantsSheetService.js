@@ -12,7 +12,7 @@ const jobAdder = require('./jobAdderService');
 
 const SHEET_ID = process.env.QLD_APPLICANTS_SHEET_ID || '1dLYZ0uGkDg6EqqQME_8okJiRQ7ergCl4H5Obljt-iac';
 const BASE_TAB = 'QLD ad applicants';
-const AUTO_TAB = 'QLD new applicants (auto)';
+const AUTO_TAB = 'QLD new applicants';
 const TZ = 'Australia/Brisbane';
 const QLD_AD = /crestmead|nundah|bilinga|burpengary|burpergary|brisbane|gold coast|sunshine coast|ipswich|logan|toowoomba|townsville|cairns|\bqld\b|queensland/i;
 const HEADERS = ['NEW?', 'Applied (QLD time)', 'Added to this list', 'JobAdder ad', 'Name', 'Phone', 'Email', 'JobAdder stage',
