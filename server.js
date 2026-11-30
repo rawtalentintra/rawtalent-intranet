@@ -334,6 +334,7 @@ app.use('/api/onboarding-beta', require('./routes/onboardingBeta'));
 // for generating/revoking those tokens.
 app.use('/mcp', require('./routes/mcp'));
 app.use('/api/mcp-tokens', require('./routes/mcpTokens'));
+app.use('/api/qld-applicants', require('./routes/qldApplicants'));
 // OAuth discovery/authorize/token/register for the Custom Connector flow
 // above — root-mounted, not under /mcp, since /.well-known/... is
 // origin-scoped and /authorize|/token|/register are conventionally
@@ -782,12 +783,6 @@ async function start() {
     setTimeout(runJobAdderKeepAlive, 5 * 60 * 1000);
     setInterval(runJobAdderKeepAlive, 6 * 60 * 60 * 1000);
     setInterval(runRecordingTranscripts, 10 * 60 * 1000);
-    // QLD new applicants Google Sheet tab (Joy, 1 Dec 2026): every 2h, Mon–Fri 8am–6pm Brisbane.
-    const runQldSheet = () => require('./services/qldApplicantsSheetService').runScheduled()
-      .then(r => { if (r) console.log('QLD applicants sheet:', JSON.stringify(r)); })
-      .catch(err => console.error('QLD applicants sheet error:', err.message));
-    console.log('QLD applicants sheet service account:', require('./services/qldApplicantsSheetService').serviceAccountEmail());
-    setInterval(runQldSheet, 15 * 60 * 1000);
 
     // Warm routes/centres.js's shared centres+bookings cache on boot, not
     // just on first request — reported live 2026-09-11 as "Today's still

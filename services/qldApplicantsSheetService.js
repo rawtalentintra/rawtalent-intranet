@@ -44,7 +44,7 @@ async function qldAds() {
   for (let offset = 0; ; offset += 100) {
     const j = await jaGet(`/jobads?limit=100&offset=${offset}`);
     const items = j.items || [];
-    for (const a of items) if (QLD_AD.test(a.title || '')) ads.push({ id: a.adId, label: (a.title.split(' - ').pop() || a.title).replace('Burpergary', 'Burpengary') + (/\bECT\b/.test(a.title) ? ' (ECT)' : '') });
+    for (const a of items) if (a.state === 'Current' && QLD_AD.test(a.title || '')) ads.push({ id: a.adId, label: (a.title.split(' - ').pop() || a.title).replace('Burpergary', 'Burpengary') + (/\bECT\b/.test(a.title) ? ' (ECT)' : /bilinga/i.test(a.title) ? ' (Educators)' : '') });
     if (items.length < 100) break;
   }
   return ads;
@@ -121,6 +121,40 @@ async function run({ force = false } = {}) {
   } finally { running = false; }
 }
 
+
+// Used by GET /api/qld-applicants (the Apps Script in the sheet calls it every 2h).
+async function collect() {
+  const people = {};
+  for (const ad of await qldAds()) {
+    for (let offset = 0; ; offset += 100) {
+      const j = await jaGet(`/jobads/${ad.id}/applications?limit=100&offset=${offset}`);
+      const items = j.items || [];
+      for (const a of items) {
+        const c = a.candidate || {};
+        const id = String(c.candidateId || '');
+        if (!id) continue;
+        const p = people[id] || (people[id] = { id, name: `${c.firstName || ''} ${c.lastName || ''}`.trim(), phone: c.mobile || c.phone || '', email: c.email || '', ads: new Set(), applied: a.createdAt, stage: a.status && a.status.name || '' });
+        p.ads.add(ad.label);
+        if (a.createdAt && a.createdAt < p.applied) p.applied = a.createdAt;
+      }
+      if (items.length < 100) break;
+    }
+  }
+  const list = Object.values(people);
+  const rt = list.length ? (await getDb().execute({
+    sql: `SELECT user_id, lower(email) AS email, contact_no, status FROM rt_candidates_cache WHERE is_deleted IS NOT TRUE AND (lower(email) = ANY(?) OR right(regexp_replace(coalesce(contact_no,''),'\\D','','g'),9) = ANY(?))`,
+    args: [list.map(p => p.email.toLowerCase()).filter(Boolean), list.map(p => normPhone(p.phone)).filter(Boolean)]
+  })).rows : [];
+  const byEmail = new Map(rt.map(r => [r.email, r]));
+  const byPhone = new Map(rt.map(r => [normPhone(r.contact_no), r]).filter(([k]) => k));
+  return list.sort((a, b) => String(b.applied).localeCompare(String(a.applied))).map(p => {
+    const m = byEmail.get(p.email.toLowerCase()) || byPhone.get(normPhone(p.phone));
+    return { jobAdderId: p.id, applied: p.applied ? fmt(new Date(p.applied)) : '', appliedIso: p.applied || '', ad: [...p.ads].join(' + '), name: p.name, phone: p.phone, email: p.email, stage: p.stage,
+      registered: m ? 'Registered' : 'Not registered', rtStatus: m ? (RT_STATUS[m.status] || String(m.status ?? '')) : '', rtId: m ? String(m.user_id) : '',
+      rtLink: m ? `https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${m.user_id}` : '' };
+  });
+}
+
 // Called every 15 min from server.js; runs at 8,10,12,14,16,18 Brisbane time on weekdays.
 async function runScheduled() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-AU', { timeZone: TZ, weekday: 'short', hour: 'numeric', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(p => [p.type, p.value]));
@@ -132,4 +166,4 @@ async function runScheduled() {
   return run();
 }
 
-module.exports = { run, runScheduled, serviceAccountEmail: () => { try { return sheetsClient()?.email || null; } catch { return null; } } };
+module.exports = { collect, run, runScheduled, serviceAccountEmail: () => { try { return sheetsClient()?.email || null; } catch { return null; } } };
