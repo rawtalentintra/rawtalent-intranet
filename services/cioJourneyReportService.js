@@ -125,7 +125,6 @@ function flagsFor(journeys) {
     if (t.spammed.yesterday) flags.push(`${j.short}: ${t.spammed.yesterday} spam complaint(s) yesterday`);
     if (t.unsubscribed.yesterday) flags.push(`${j.short}: ${t.unsubscribed.yesterday} unsubscribed yesterday`);
     if (j.state === 'running' && t.sent.d30 > 0 && t.sent.d7 === 0) flags.push(`${j.short}: running but nothing sent in 7 days`);
-    if ((j.journey.started?.d7 || 0) >= 10 && t.sent.d7 <= Math.floor(j.journey.started.d7 / 20)) flags.push(`${j.short}: ${j.journey.started.d7} entered in 7 days but only ${t.sent.d7} email(s) sent (check the journey's filters and waits)`);
     if (t.delivered.d7 >= 20 && t.human_opened.d7 === 0) flags.push(`${j.short}: ${t.delivered.d7} delivered this week, no opens`);
   }
   return flags;
