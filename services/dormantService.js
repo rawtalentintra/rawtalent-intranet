@@ -26,13 +26,28 @@ const dayStr = d => (d ? new Date(d).toISOString().slice(0, 10) : null);
 
 // Centre status badge (Liam, 19 Oct): one simple, explainable rule on the
 // centre's own bookings (shift dates, booked/assigned/completed, up to today):
-//  - Dormant:   no booking for 6+ months (DORMANT_DAYS).
+//  - Dormant:   no booking for longer than this centre's own dormant window
+//               (dormantWindow below; never more than 6 months, DORMANT_DAYS).
 //  - New:       first booking we hold is within the last 8 weeks.
 //  - Growing:   last 4 weeks' weekly rate is at least 25% above the prior 8 weeks' (and 2+ bookings in the last 4 weeks).
 //  - Declining: last 4 weeks' weekly rate is at least 25% below the prior 8 weeks' (and 2+ bookings in the prior 8).
 //  - Quiet:     no booking in the last 4 weeks, but under 6 months (Joy, 28 Oct).
 //  - Steady:    anything else.
 const LIVE_STATUSES = new Set([1, 2, 3, 5]);
+// Dynamic dormant rule (Joy, 1 Dec 2026): a centre is dormant when it has gone
+// much longer than usual without booking, judged on its own pattern.
+//  - Typical gap = median days between the centre's distinct booking days.
+//  - Dormant window = 3x the typical gap, at least 6 weeks (so a weekly centre
+//    still shows Quiet first) and never more than 6 months.
+//  - Fewer than 3 booking days = no reliable pattern, so the 6-month rule applies.
+const MIN_WINDOW = 42, GAP_MULTIPLIER = 3, MIN_BOOKING_DAYS = 3;
+function dormantWindow(dayTimes) {
+  const days = [...new Set(dayTimes.map(t => Math.floor(t / 864e5)))].sort((a, b) => a - b);
+  if (days.length < MIN_BOOKING_DAYS) return { typicalGapDays: null, dormantAfterDays: DORMANT_DAYS, bookingDays: days.length };
+  const gaps = days.slice(1).map((d, i) => d - days[i]).sort((a, b) => a - b);
+  const m = gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2;
+  return { typicalGapDays: Math.round(m), dormantAfterDays: Math.min(DORMANT_DAYS, Math.max(MIN_WINDOW, Math.round(m * GAP_MULTIPLIER))), bookingDays: days.length };
+}
 function computeTrend(centreBookings, now = Date.now()) {
   const DAY = 864e5;
   const ts = (centreBookings || []).filter(b => LIVE_STATUSES.has(b.statusId) && b.bookingDate)
@@ -41,15 +56,16 @@ function computeTrend(centreBookings, now = Date.now()) {
   const prior8 = ts.filter(t => now - t >= 28 * DAY && now - t < 84 * DAY).length;
   const first = ts[0] || null, last = ts[ts.length - 1] || null;
   const r4 = last4 / 4, r8 = prior8 / 8;
+  const win = dormantWindow(ts);
   let status;
-  if (!last || now - last >= DORMANT_DAYS * DAY) status = last ? 'dormant' : 'none';
+  if (!last || now - last >= win.dormantAfterDays * DAY) status = last ? 'dormant' : 'none';
   else if (now - first < 56 * DAY) status = 'new';
   // Joy, 28 Oct: no shifts in the last 4 weeks reads as Quiet, not Declining.
   else if (last4 === 0) status = 'quiet';
   else if (last4 >= 2 && r4 >= r8 * 1.25) status = 'growing';
   else if (prior8 >= 2 && r4 <= r8 * 0.75) status = 'declining';
   else status = 'steady';
-  return { status, last4Weeks: last4, prior8Weeks: prior8, firstBookingDate: first ? dayStr(first) : null, firstBookingDaysAgo: first ? Math.floor((now - first) / DAY) : null };
+  return { status, last4Weeks: last4, prior8Weeks: prior8, firstBookingDate: first ? dayStr(first) : null, firstBookingDaysAgo: first ? Math.floor((now - first) / DAY) : null, ...win };
 }
 
 async function latestTouchpoints(keys) {
@@ -67,7 +83,7 @@ async function annotateDormancy(centres, lastBookingByKey) {
   const now = Date.now();
   // RT sometimes has the same centre as two locations (e.g. a duplicate
   // "Lovely Banks" with one old booking). A location only counts as dormant if
-  // no location with the same name has booked in the last 6 months.
+  // no location with the same name has booked within its dormant window.
   const norm = n => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const latestByName = {};
   for (const c of centres) {
@@ -79,7 +95,8 @@ async function annotateDormancy(centres, lastBookingByKey) {
     const last = lastBookingByKey[c.centreKey] || null;
     const days = last ? Math.floor((now - new Date(last).getTime()) / 864e5) : null;
     const sibling = latestByName[norm(c.name)];
-    const isDormant = days != null && days >= DORMANT_DAYS && !(sibling && (now - sibling) / 864e5 < DORMANT_DAYS);
+    const after = (c.bookingTrend && c.bookingTrend.dormantAfterDays) || DORMANT_DAYS;
+    const isDormant = days != null && days >= after && !(sibling && (now - sibling) / 864e5 < after);
     const tp = tps[c.centreKey];
     const touchedSinceLastBooking = !!(tp && last && new Date(tp.completed_at) > new Date(last));
     return {
@@ -89,6 +106,8 @@ async function annotateDormancy(centres, lastBookingByKey) {
       isDormant,
       dormantNeedsContact: isDormant && !touchedSinceLastBooking,
       bookingTrend: c.bookingTrend ? { ...c.bookingTrend, status: isDormant ? 'dormant' : (c.bookingTrend.status === 'dormant' ? 'quiet' : c.bookingTrend.status) } : c.bookingTrend,
+      dormantAfterDays: after,
+      typicalGapDays: c.bookingTrend ? c.bookingTrend.typicalGapDays : null,
       lastDormantTouchpoint: tp ? { at: tp.completed_at, by: tp.completed_by_name, firstBookingFree: tp.first_booking_free } : null
     };
   });

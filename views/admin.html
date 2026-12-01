@@ -1434,7 +1434,7 @@
         <div class="admin-page-header">
           <div>
             <div class="admin-page-title">Dormant Call List</div>
-            <div class="admin-page-sub">Centres that haven't booked in 6+ months, heaviest past users first. Call or visit, then open the centre and press <b>Dormant touch point complete</b> to pick the offer and start the emails.</div>
+            <div class="admin-page-sub">Centres that have gone much longer than usual without booking (3x their usual gap, at most 6 months), heaviest past users first. Call or visit, then open the centre and press <b>Dormant touch point complete</b> to pick the offer and start the emails.</div>
           </div>
         </div>
         <div id="dclWrap"><div class="spinner-wrap"><div class="spinner"></div></div></div>
@@ -13121,8 +13121,8 @@
       declining: ['Declining', '#fee2e2', '#b91c1c', 'Last 4 weeks are booking at least 25% less per week than the 8 weeks before.'],
       steady: ['Steady', '#e0f2fe', '#0369a1', 'Booking at about the same rate as the 8 weeks before.'],
       new: ['New', '#ede9fe', '#6d28d9', 'First booking was within the last 8 weeks.'],
-      quiet: ['Quiet', '#fef3c7', '#b45309', 'No booking in the last 4 weeks, but not yet 6 months.'],
-      dormant: ['Dormant', '#f3f4f6', '#374151', 'No booking for 6 months or more.']
+      quiet: ['Quiet', '#fef3c7', '#b45309', 'No booking in the last 4 weeks, but not yet dormant for this centre.'],
+      dormant: ['Dormant', '#f3f4f6', '#374151', 'Gone much longer than usual without booking: 3x its usual gap between bookings (at least 6 weeks, at most 6 months). Centres with under 3 booking days use 6 months.']
     };
     function centreStatusBadge(t) {
       const m = t && CENTRE_STATUS_META[t.status];

@@ -852,7 +852,8 @@ router.post('/:centreKey/dormant-touchpoint', async (req, res) => {
     const last = lastByKey[c.centreKey] || null;
     const days = last ? (Date.now() - new Date(last).getTime()) / 864e5 : null;
     const dormant = require('../services/dormantService');
-    if (days == null || days < dormant.DORMANT_DAYS) return res.status(409).json({ error: 'This centre isn\'t dormant (it has booked in the last 6 months).' });
+    const after = dormant.computeTrend(bookingsForCentre(indexBookingsByCentre(bookings), c)).dormantAfterDays;
+    if (days == null || days < after) return res.status(409).json({ error: `This centre isn't dormant yet (it usually books within ${after} days).` });
     const label = assignments[c.centreKey] || defaultCentreOwner(c);
     const row = await dormant.completeTouchpoint({ ...c, stateShort: shortState(c.state), partnerLabel: label, lastBookingDate: new Date(last).toISOString().slice(0, 10) }, req.user, req.body || {});
     res.status(201).json({ id: row.id, completedAt: row.completed_at, firstBookingFree: row.first_booking_free, discountNeedsApproval: !!row.approval_task_id, emailStatus: row.cio_status });
