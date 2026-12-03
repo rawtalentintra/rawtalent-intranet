@@ -282,6 +282,17 @@ app.post('/api/cio-journeys/report/test', async (req, res) => {
   try { res.json(await require('./services/cioJourneyReportService').runDailyReport({ force: true, to: [req.user.email] })); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
+// SMS report (services/smsReportService.js), super_admin: preview the numbers, or send the DM now.
+app.get('/api/sms-report', async (req, res) => {
+  if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
+  try { const d = await require('./services/smsReportService').build(); res.json({ ...d, text: require('./services/smsReportService').reportText(d) }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/sms-report/test', async (req, res) => {
+  if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
+  try { res.json(await require('./services/smsReportService').runDailyReport({ force: true })); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
 // Read-only probe of Customer.io App API campaign paths (super_admin), for checking response shapes.
 app.get('/api/cio-journeys/probe', async (req, res) => {
   if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
@@ -776,6 +787,15 @@ async function start() {
       .then(r => { if (r && r.sent) console.log('Journey report:', JSON.stringify(r)); })
       .catch(err => console.error('Journey report error:', err.message));
     setInterval(runJourneyReport, 15 * 60 * 1000);
+    // SMS (Joy, 3 Dec 2026, after replies silently failed 25 Nov–3 Dec): a failed reply
+    // webhook in Customer.io DMs Joy within 15 min; EOD SMS report from 6pm Melbourne.
+    const runSmsChecks = () => {
+      const sms = require('./services/smsReportService');
+      sms.checkReplies().then(r => { if (r && r.new) console.log('SMS reply check:', JSON.stringify(r)); }).catch(err => console.error('SMS reply check error:', err.message));
+      sms.runDailyReport().then(r => { if (r && r.sent) console.log('SMS report:', JSON.stringify(r)); }).catch(err => console.error('SMS report error:', err.message));
+    };
+    setTimeout(runSmsChecks, 3 * 60 * 1000);
+    setInterval(runSmsChecks, 15 * 60 * 1000);
     // JobAdder keep-alive (17 Nov 2026): refresh the token at least daily so it can't expire unused.
     const runJobAdderKeepAlive = () => require('./services/jobAdderService').keepAlive()
       .then(r => { if (r !== 'fresh' && r !== 'not_configured') console.log('JobAdder keep-alive:', r); })

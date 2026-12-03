@@ -239,6 +239,9 @@ async function recordInbound({ customerId, from, body }) {
     const r = (await db.execute({ sql: `SELECT educator_id, educator_name FROM sms_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = ? ORDER BY id DESC LIMIT 1`, args: [last9] })).rows[0];
     if (r) { id = r.educator_id; name = r.educator_name; }
   }
+  // Joy, 3 Dec 2026: never drop a reply. A number HeartBeat never texted still
+  // lands in the inbox, keyed by its phone number, so someone sees it.
+  if (!id && from) { id = `phone:${String(from).replace(/\D/g, '')}`; type = 'number'; name = `Unknown number ${from}`; }
   if (!id) return null;
   if (!name && type === 'educator') {
     const c = (await db.execute({ sql: 'SELECT first_name, last_name FROM rt_candidates_cache WHERE user_id::text = ?', args: [id] })).rows[0];

@@ -3435,3 +3435,11 @@ CREATE TABLE IF NOT EXISTS cio_journey_snapshots (
   reported_at TIMESTAMPTZ
 );
 ALTER TABLE cio_journey_snapshots ENABLE ROW LEVEL SECURITY;
+
+-- SMS reply health check + EOD SMS report (Joy, 3 Dec 2026; services/smsReportService.js).
+-- sms_reply_alerts: one row per failed Customer.io reply webhook already DM'd to Joy.
+-- sms_report_runs: one row per Melbourne day the EOD report went out.
+CREATE TABLE IF NOT EXISTS sms_reply_alerts (message_id TEXT PRIMARY KEY, failure TEXT, created_at TIMESTAMPTZ, alerted_at TIMESTAMPTZ DEFAULT now());
+ALTER TABLE sms_reply_alerts ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS sms_report_runs (day DATE PRIMARY KEY, sent_at TIMESTAMPTZ DEFAULT now(), summary JSONB);
+ALTER TABLE sms_report_runs ENABLE ROW LEVEL SECURITY;
