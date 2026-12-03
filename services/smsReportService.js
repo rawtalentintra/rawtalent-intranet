@@ -57,7 +57,13 @@ async function messages(params, startTs) {
   return out;
 }
 
-const failedState = m => { const k = m.metrics || {}; return !!(k.failed || k.undeliverable || k.bounced || k.dropped); };
+// Failed only if no successful send came after the failure (a manual Retry
+// keeps the old 'failed' time and adds a newer 'sent').
+const failedState = m => {
+  const k = m.metrics || {};
+  const bad = Math.max(+k.failed || 0, +k.undeliverable || 0, +k.bounced || 0, +k.dropped || 0);
+  return bad > 0 && !(+k.sent > bad || +k.delivered > bad);
+};
 
 // Tables live in db/schema.sql (sms_reply_alerts, sms_report_runs).
 const ready = async () => {};
@@ -130,10 +136,17 @@ async function build() {
   // Customer.io's view: outbound delivery result + every reply it received.
   let outMsgs = [], replyMsgs = [], cioError = null;
   try {
-    outMsgs = await messages({ type: 'twilio' }, since30);
     replyMsgs = await messages({ campaign_id: REPLY_CAMPAIGN }, since30);
+    // Texts go out as transactional messages, which /v1/messages?type= doesn't
+    // list, so look each one up by its delivery id (a few dozen a month).
+    const ids = rows.filter(r => r.direction === 'out' && r.status === 'sent' && r.cio_delivery_id).map(r => String(r.cio_delivery_id)).slice(0, 400);
+    for (let i = 0; i < ids.length; i += 8) {
+      const got = await Promise.all(ids.slice(i, i + 8).map(id => cio(`/v1/messages/${encodeURIComponent(id)}`).then(d => d.message || null).catch(() => null)));
+      outMsgs.push(...got.filter(Boolean));
+    }
   } catch (err) { cioError = err.message; }
   const outById = new Map(outMsgs.map(m => [String(m.id), m]));
+  const lookedUp = outMsgs.length;
   const dayOfUnix = t => melbDay(new Date(t * 1000));
 
   const dayDiff = d => Math.round((Date.parse(today) - Date.parse(d)) / 86400000);

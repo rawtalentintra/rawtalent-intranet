@@ -40,13 +40,16 @@ const LIVE_STATUSES = new Set([1, 2, 3, 5]);
 //  - Dormant window = 3x the typical gap, at least 6 weeks (so a weekly centre
 //    still shows Quiet first) and never more than 6 months.
 //  - Fewer than 3 booking days = no reliable pattern, so the 6-month rule applies.
-const MIN_WINDOW = 42, GAP_MULTIPLIER = 3, MIN_BOOKING_DAYS = 3;
+const MIN_WINDOW = 42, GAP_MULTIPLIER = 2, MIN_BOOKING_DAYS = 3;
+// Joy, 3 Dec (Sales Playbook): 2x the usual gap, no 6-month cap. Groups in
+// administration are never flagged dormant (no point calling them).
+const EXCLUDED_GROUPS = /\bedge early learning\b/i;
 function dormantWindow(dayTimes) {
   const days = [...new Set(dayTimes.map(t => Math.floor(t / 864e5)))].sort((a, b) => a - b);
   if (days.length < MIN_BOOKING_DAYS) return { typicalGapDays: null, dormantAfterDays: DORMANT_DAYS, bookingDays: days.length };
   const gaps = days.slice(1).map((d, i) => d - days[i]).sort((a, b) => a - b);
   const m = gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2;
-  return { typicalGapDays: Math.round(m), dormantAfterDays: Math.min(DORMANT_DAYS, Math.max(MIN_WINDOW, Math.round(m * GAP_MULTIPLIER))), bookingDays: days.length };
+  return { typicalGapDays: Math.round(m), dormantAfterDays: Math.max(MIN_WINDOW, Math.round(m * GAP_MULTIPLIER)), bookingDays: days.length };
 }
 function computeTrend(centreBookings, now = Date.now()) {
   const DAY = 864e5;
@@ -96,7 +99,7 @@ async function annotateDormancy(centres, lastBookingByKey) {
     const days = last ? Math.floor((now - new Date(last).getTime()) / 864e5) : null;
     const sibling = latestByName[norm(c.name)];
     const after = (c.bookingTrend && c.bookingTrend.dormantAfterDays) || DORMANT_DAYS;
-    const isDormant = days != null && days >= after && !(sibling && (now - sibling) / 864e5 < after);
+    const isDormant = days != null && days >= after && !EXCLUDED_GROUPS.test(c.name || '') && !(sibling && (now - sibling) / 864e5 < after);
     const tp = tps[c.centreKey];
     const touchedSinceLastBooking = !!(tp && last && new Date(tp.completed_at) > new Date(last));
     return {
