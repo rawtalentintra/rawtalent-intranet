@@ -18,7 +18,8 @@
   }
   const km = (a, b, c, d) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(c - a), dg = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
   const ago = iso => { if (!iso) return ''; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'now' : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`; };
-  const when = iso => new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  // Joy, 3 Dec 2026: every SMS time in Melbourne time, labelled, whatever the viewer's computer is set to.
+  const when = iso => new Date(iso).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', timeZoneName: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
   // Based on the centre's last meaningful booking in RT (lastMeaningfulBookingDate, same as the Dormant checks).
   const BOOK_TIP = { 'Booked in last 30 days': 'Last booking in RT was within the past 30 days', 'Booked in last 4 months': 'Last booking was 31 to 120 days ago', 'Dormant (4+ months)': 'Has booked before, but not in the last 120 days', 'Never booked': 'No bookings in RT yet' };
@@ -123,7 +124,7 @@
           <input type="text" value="${esc(S.inQ || '')}" oninput="txInSearch(this.value)" placeholder="🔍 Name, number or message text" style="width:100%;border:1px solid var(--gray-200);border-radius:8px;padding:7px 10px;font-family:inherit;font-size:13px">
           <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--text-muted)">On date <input type="date" value="${esc(S.inDate || '')}" onchange="txInDate(this.value)" style="flex:1;border:1px solid var(--gray-200);border-radius:8px;padding:5px 8px;font-family:inherit;font-size:12.5px">${S.inDate ? '<button class="tx-chip" onclick="txInDate(\'\');this.previousElementSibling.value=\'\'">Clear</button>' : ''}</div>
           <select onchange="txInBatch(this.value)" style="width:100%;border:1px solid var(--gray-200);border-radius:8px;padding:6px 8px;font-family:inherit;font-size:12.5px">
-            <option value="">📨 All texts (no group filter)</option>${S.batches.map(b => `<option value="${b.id}" ${String(S.inBatch) === String(b.id) ? 'selected' : ''}>${esc(b.title)} · ${b.recipient_count} people · ${esc(new Date(b.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }))}${b.sent_by_name ? ' · ' + esc(String(b.sent_by_name).split(' ')[0]) : ''}</option>`).join('')}</select>
+            <option value="">📨 All texts (no group filter)</option>${S.batches.map(b => `<option value="${b.id}" ${String(S.inBatch) === String(b.id) ? 'selected' : ''}>${esc(b.title)} · ${b.recipient_count} people · ${esc(new Date(b.created_at).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'short' }))}${b.sent_by_name ? ' · ' + esc(String(b.sent_by_name).split(' ')[0]) : ''}</option>`).join('')}</select>
           <div class="tx-chips">${[['all', 'All'], ['unread', `Unread${S.unread ? ' (' + S.unread + ')' : ''}`], ['Booking', 'Booking'], ['Onboarding', 'Onboarding']].map(([v, l]) => `<button class="tx-chip ${S.inTag === v ? 'on' : ''}" onclick="txInTag('${v}')">${l}</button>`).join('')}</div></div>
         <div class="tx-list" id="txConvList">${rows}</div></div>
       <div class="tx-card">${S.open ? threadHtml(conv) : '<div style="padding:60px;text-align:center;color:var(--text-muted)">Pick a conversation</div>'}</div></div>`;
