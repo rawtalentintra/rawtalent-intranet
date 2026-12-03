@@ -52,9 +52,13 @@ const normPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return 
 
 async function jaGet(path) {
   const t = await jobAdder.getValidAccessToken();
-  const r = await fetch(`${t.apiBaseUrl}${path}`, { headers: { Authorization: `Bearer ${t.accessToken}` } });
-  if (!r.ok) throw new Error(`JobAdder ${path} ${r.status}`);
-  return r.json();
+  for (let n = 0; ; n++) {
+    const r = await fetch(`${t.apiBaseUrl}${path}`, { headers: { Authorization: `Bearer ${t.accessToken}` } });
+    if (r.ok) return r.json();
+    // JobAdder rate limit: wait (Retry-After if given) and try again, up to 4 times.
+    if (r.status === 429 && n < 4) { await new Promise(res => setTimeout(res, (Number(r.headers.get('retry-after')) || 2 * (n + 1)) * 1000)); continue; }
+    throw new Error(`JobAdder ${path} ${r.status}`);
+  }
 }
 
 async function qldAds() {
