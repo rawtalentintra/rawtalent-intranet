@@ -89,24 +89,57 @@ async function checkReplies() {
     if (lastCheckError !== err.message) { lastCheckError = err.message; console.error('SMS reply check:', err.message); }
     return { error: err.message };
   }
+  const byId = new Map(msgs.map(m => [String(m.id), m]));
   const failed = msgs.filter(failedState);
-  if (!failed.length) return { checked: msgs.length, failed: 0 };
+
+  // 1) Earlier alerts whose replies have since come through → say it's fixed.
+  const open = (await db.execute({ sql: 'SELECT message_id FROM sms_reply_alerts WHERE resolved_at IS NULL', args: [] })).rows.map(r => r.message_id);
+  const nowOk = open.filter(id => byId.has(id) && !failedState(byId.get(id)));
+  if (nowOk.length) {
+    const stillOpen = open.length - nowOk.length;
+    const text = [
+      `✅ *Fixed: SMS replies are reaching HeartBeat again*`,
+      `${nowOk.length} ${nowOk.length === 1 ? 'reply' : 'replies'} from the earlier alert ${nowOk.length === 1 ? 'is' : 'are'} now in the HeartBeat inbox.`,
+      stillOpen ? `⚠️ ${stillOpen} still ${stillOpen === 1 ? 'needs' : 'need'} resending.` : 'Nothing left to do.'
+    ].join('\n');
+    if (await dm(text)) await db.execute({ sql: 'UPDATE sms_reply_alerts SET resolved_at = now() WHERE message_id = ANY(?)', args: [nowOk] });
+  }
+
+  // 2) New failures → alert once, saying exactly what's wrong and what to do.
+  if (!failed.length) return { checked: msgs.length, failed: 0, resolved: nowOk.length };
   const known = new Set((await db.execute({ sql: 'SELECT message_id FROM sms_reply_alerts WHERE message_id = ANY(?)', args: [failed.map(m => String(m.id))] })).rows.map(r => r.message_id));
   const fresh = failed.filter(m => !known.has(String(m.id)));
-  if (!fresh.length) return { checked: msgs.length, failed: failed.length, new: 0 };
-  const reasons = [...new Set(fresh.map(m => m.failure_message || 'no reason given'))];
+  if (!fresh.length) return { checked: msgs.length, failed: failed.length, new: 0, resolved: nowOk.length };
+  const who = await names(fresh.map(m => m.customer_id).filter(Boolean));
+  const when = t => new Intl.DateTimeFormat('en-AU', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date((t || 0) * 1000));
+  const reasons = [...new Set(fresh.map(m => m.failure_message).filter(Boolean))];
+  const n = fresh.length;
   const text = [
-    `🚨 *SMS replies are not reaching HeartBeat*`,
-    `${fresh.length} educator ${fresh.length === 1 ? 'reply' : 'replies'} failed to land in the HeartBeat inbox in the last few hours.`,
-    `Reason from Customer.io: ${reasons.slice(0, 3).map(r => '`' + String(r).slice(0, 150) + '`').join(', ')}`,
-    `Where: Customer.io → Automation #${REPLY_CAMPAIGN} "HeartBeat SMS replies → HeartBeat inbox" → Sent → filter Failed. Fix the cause, then Retry each failed message so the replies come through.`
-  ].join('\n');
+    `🚨 *Needs fixing: ${n} SMS ${n === 1 ? 'reply has' : 'replies have'} NOT reached the HeartBeat inbox*`,
+    `The ${n === 1 ? 'person texted' : 'people texted'} back, but the team can't see ${n === 1 ? 'it' : 'them'} in HeartBeat yet:`,
+    ...fresh.slice(0, 10).map(m => `• ${who.get(String(m.customer_id)) || 'Unknown sender'}, ${when(m.created)}`),
+    n > 10 ? `• …and ${n - 10} more` : '',
+    `Why: ${reasons.length ? reasons.slice(0, 2).map(r => '`' + String(r).slice(0, 150) + '`').join(', ') : "Customer.io didn't give a reason (often HeartBeat was briefly down or restarting)."}`,
+    `*What to do:* ask Claude to "fix and resend the failed SMS replies". Or in Customer.io → Automation #${REPLY_CAMPAIGN} "HeartBeat SMS replies → HeartBeat inbox" → Sent → Failed → Retry each one.`,
+    `You'll get a ✅ message here once they're in HeartBeat.`
+  ].filter(Boolean).join('\n');
   if (await dm(text)) {
     for (const m of fresh) {
       await db.execute({ sql: 'INSERT INTO sms_reply_alerts (message_id, failure, created_at) VALUES (?, ?, to_timestamp(?)) ON CONFLICT DO NOTHING', args: [String(m.id), m.failure_message || null, m.created || 0] });
     }
   }
-  return { checked: msgs.length, failed: failed.length, new: fresh.length };
+  return { checked: msgs.length, failed: failed.length, new: fresh.length, resolved: nowOk.length };
+}
+
+// Customer.io id → name, from HeartBeat's own texts (educators by id, centres by cio_id).
+async function names(ids) {
+  const out = new Map();
+  if (!ids.length) return out;
+  const r = await getDb().execute({ sql: `SELECT DISTINCT ON (k) k, educator_name FROM (
+      SELECT educator_id AS k, educator_name, id FROM sms_messages WHERE educator_id = ANY(?) AND educator_name IS NOT NULL
+      UNION ALL SELECT cio_id AS k, educator_name, id FROM sms_messages WHERE cio_id = ANY(?) AND educator_name IS NOT NULL) x ORDER BY k, id DESC`, args: [ids.map(String), ids.map(String)] });
+  for (const row of r.rows) out.set(String(row.k), row.educator_name);
+  return out;
 }
 
 // ---- End-of-day report -----------------------------------------------------
