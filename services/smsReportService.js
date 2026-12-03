@@ -89,6 +89,7 @@ async function checkReplies() {
     if (lastCheckError !== err.message) { lastCheckError = err.message; console.error('SMS reply check:', err.message); }
     return { error: err.message };
   }
+  await retimeLateReplies(msgs).catch(err => console.error('SMS retime:', err.message));
   const byId = new Map(msgs.map(m => [String(m.id), m]));
   const failed = msgs.filter(failedState);
 
@@ -129,6 +130,33 @@ async function checkReplies() {
     }
   }
   return { checked: msgs.length, failed: failed.length, new: fresh.length, resolved: nowOk.length };
+}
+
+// Joy, 3 Dec 2026: reply times must be exact. HeartBeat stamps a reply when it
+// arrives, so one that came through late (a Retry, or HeartBeat restarting)
+// would show the wrong time. Customer.io's message 'created' is when the
+// educator's text actually arrived: for any reply delivered 60s+ after that,
+// find the HeartBeat row recorded when it landed and set its time to 'created'.
+async function retimeLateReplies(msgs) {
+  const db = getDb();
+  let fixed = 0;
+  for (const m of msgs) {
+    const k = m.metrics || {};
+    const landed = Math.max(+k.sent || 0, +k.delivered || 0);
+    if (!landed || !m.created || landed - m.created < 60) continue;
+    const ids = [m.customer_id, m.customer_identifiers?.id, m.customer_identifiers?.cio_id].filter(Boolean).map(String);
+    if (!ids.length) continue;
+    const r = await db.execute({
+      sql: `UPDATE sms_messages SET created_at = to_timestamp(?)
+            WHERE id = (SELECT id FROM sms_messages WHERE direction = 'in' AND (educator_id = ANY(?) OR cio_id = ANY(?))
+                          AND abs(extract(epoch FROM created_at) - ?) <= 90 ORDER BY abs(extract(epoch FROM created_at) - ?) LIMIT 1)
+            RETURNING id`,
+      args: [m.created, ids, ids, landed, landed]
+    });
+    fixed += r.rows.length;
+  }
+  if (fixed) console.log(`SMS retime: ${fixed} late replies set to the time they were sent`);
+  return fixed;
 }
 
 // Customer.io id → name, from HeartBeat's own texts (educators by id, centres by cio_id).

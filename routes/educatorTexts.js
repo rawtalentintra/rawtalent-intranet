@@ -174,7 +174,7 @@ router.get('/conversations', async (req, res) => {
             WHERE true
             ${/^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? `AND educator_id IN (SELECT educator_id FROM sms_messages WHERE (created_at AT TIME ZONE 'Australia/Melbourne')::date = ?::date)` : ''}
             ${/^\d+$/.test(req.query.batch || '') ? `AND educator_id IN (SELECT educator_id FROM sms_messages WHERE batch_id = ?)` : ''}
-            ORDER BY educator_id, id DESC`,
+            ORDER BY educator_id, created_at DESC, id DESC`,
       args: [...(/^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? [req.query.date] : []), ...(/^\d+$/.test(req.query.batch || '') ? [Number(req.query.batch)] : [])]
     })).rows.sort((a, b) => (Number(b.unread) > 0) - (Number(a.unread) > 0) || new Date(b.created_at) - new Date(a.created_at)).slice(0, 500);
     res.json(rows);
@@ -184,7 +184,7 @@ router.get('/conversations', async (req, res) => {
 router.get('/conversations/:id', async (req, res) => {
   try {
     const db = getDb();
-    const msgs = (await db.execute({ sql: `SELECT id, direction, body, status, error, segments, sent_by_name, sender, created_at, sent_at FROM sms_messages WHERE educator_id = ? ORDER BY id DESC LIMIT 200`, args: [req.params.id] })).rows.reverse();
+    const msgs = (await db.execute({ sql: `SELECT id, direction, body, status, error, segments, sent_by_name, sender, created_at, sent_at FROM sms_messages WHERE educator_id = ? ORDER BY created_at DESC, id DESC LIMIT 200`, args: [req.params.id] })).rows.reverse();
     await db.execute({ sql: `UPDATE sms_messages SET read_at = now() WHERE educator_id = ? AND direction = 'in' AND read_at IS NULL`, args: [req.params.id] });
     res.json(msgs);
   } catch (err) { res.status(500).json({ error: err.message }); }

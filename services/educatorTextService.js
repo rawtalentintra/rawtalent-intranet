@@ -241,7 +241,7 @@ async function recordInbound({ customerId, from, body }) {
   }
   // Joy, 3 Dec 2026: never drop a reply. A number HeartBeat never texted still
   // lands in the inbox, keyed by its phone number, so someone sees it.
-  if (!id && from) { id = `phone:${String(from).replace(/\D/g, '')}`; type = 'number'; name = `Unknown number ${from}`; }
+  if (!id && from) { id = `tel:${toE164(from) || from}`; type = 'number'; name = `Unknown number ${from}`; }
   if (!id) return null;
   if (!name && type === 'educator') {
     const c = (await db.execute({ sql: 'SELECT first_name, last_name FROM rt_candidates_cache WHERE user_id::text = ?', args: [id] })).rows[0];
