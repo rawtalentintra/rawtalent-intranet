@@ -4,7 +4,7 @@ Shared checklist for app and CLI sessions. Update in place: tick items, add new 
 
 ## Ready to build
 - [x] QLD sheet: rows Sophia highlighted green count as called (done 3 Dec)
-- [ ] Dormant rule: 2x usual gap (not 3x), no 6-month cap, exclude Edge (in administration) - services/dormantService.js dormantWindow()
+- [x] Dormant rule (done 3 Dec): 2x usual gap (not 3x), no 6-month cap, exclude Edge (in administration) - services/dormantService.js dormantWindow()
 - [ ] Phase 2 reminders
 - [ ] Conversion metrics
 - [ ] Email metrics in HeartBeat
