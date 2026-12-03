@@ -20,6 +20,24 @@ const HEADERS = ['NEW?', 'Applied (QLD time)', 'Added to this list', 'JobAdder a
 const RT_STATUS = { 0: 'Vetting Call', 1: 'Active', 2: 'In Progress', 4: 'Do Not Use', 5: 'Awaiting Activation', 8: 'Not Interested', 9: 'Student', 10: 'Pending Reference' };
 
 let running = false;
+const resumeCache = new Map(); // JobAdder candidate ID -> resume link ('' = none on file)
+let resumeFill = null;
+async function fillResumes(ids) {
+  const getAtt = async id => {
+    for (let n = 0; ; n++) {
+      try { return await jaGet(`/candidates/${id}/attachments`); }
+      catch (e) { if (n >= 3) throw e; await new Promise(r => setTimeout(r, 1500 * (n + 1))); }
+    }
+  };
+  for (let i = 0; i < ids.length; i += 4) {
+    await Promise.all(ids.slice(i, i + 4).map(async id => {
+      try {
+        const items = ((await getAtt(id)).items || []).filter(a => a.type === 'Resume').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        resumeCache.set(id, items[0] ? `https://rawtalent-internal.app/api/jobadder/candidates/${id}/attachments/${items[0].attachmentId}?filename=${encodeURIComponent(items[0].fileName || 'resume')}` : '');
+      } catch { /* try again next refresh */ }
+    }));
+  }
+}
 let lastRunSlot = null;
 
 function sheetsClient() {
@@ -149,14 +167,11 @@ async function collect() {
   const byPhone = new Map(rt.map(r => [normPhone(r.contact_no), r]).filter(([k]) => k));
   // Resume link (Joy, 3 Dec): newest JobAdder "Resume" attachment, opened through HeartBeat's
   // existing attachment viewer (needs a HeartBeat login; .docx renders as PDF).
-  for (let i = 0; i < list.length; i += 8) {
-    await Promise.all(list.slice(i, i + 8).map(async p => {
-      try {
-        const items = ((await jaGet(`/candidates/${p.id}/attachments`)).items || []).filter(a => a.type === 'Resume').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-        if (items[0]) p.resume = `https://rawtalent-internal.app/api/jobadder/candidates/${p.id}/attachments/${items[0].attachmentId}?filename=${encodeURIComponent(items[0].fileName || 'resume')}`;
-      } catch { /* leave blank */ }
-    }));
-  }
+  // Looked up in the background and cached: ~280 JobAdder calls take ~2 min, longer than the
+  // sheet script waits. Each refresh shows every resume found so far; new people fill in by the next one.
+  for (const p of list) p.resume = resumeCache.get(p.id) || '';
+  const missing = list.filter(p => !resumeCache.has(p.id)).map(p => p.id);
+  if (missing.length && !resumeFill) resumeFill = fillResumes(missing).finally(() => { resumeFill = null; });
   return list.sort((a, b) => String(b.applied).localeCompare(String(a.applied))).map(p => {
     const m = byEmail.get(p.email.toLowerCase()) || byPhone.get(normPhone(p.phone));
     return { jobAdderId: p.id, applied: p.applied ? fmt(new Date(p.applied)) : '', appliedIso: p.applied || '', ad: [...p.ads].join(' + '), name: p.name, resume: p.resume || '', phone: p.phone, email: p.email, stage: p.stage,
