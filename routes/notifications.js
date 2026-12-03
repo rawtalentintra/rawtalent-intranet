@@ -9,6 +9,7 @@ const { BUCKETS, uploadBuffer, downloadAsBuffer, remove: removeFile, extForMimet
 const leave = require('../services/leaveService');
 
 const announcementFileUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const timesheetSvc = require('../services/timesheetService');
 const TIMESHEET_TZ = 'Australia/Melbourne'; // same convention as routes/calls.js's MELBOURNE_TZ
 
 router.use(requireAuth);
@@ -268,19 +269,22 @@ router.get('/', async (req, res) => {
     // setInterval in server.js), so this is a live pull check on every bell
     // fetch, not a real push notification — same "stays until the real state
     // changes" philosophy as taskAlerts, self-clearing the moment they submit.
-    const hoursAlertsRes = await db.execute({
-      sql: `WITH mel AS (SELECT now() AT TIME ZONE '${TIMESHEET_TZ}' AS ts),
-            bounds AS (SELECT (ts::date - EXTRACT(DOW FROM ts)::int) AS week_start, ts FROM mel)
-            SELECT b.week_start::text AS week_start, (b.week_start + 6)::text AS week_end
-            FROM bounds b
-            WHERE b.ts >= (b.week_start + 4)::timestamp + interval '8 hours'
-              AND NOT EXISTS (
-                SELECT 1 FROM timesheet_weeks tw
-                WHERE LOWER(tw.user_email) = LOWER(?) AND tw.week_start_date = b.week_start AND tw.status != 'draft'
-              )`,
-      args: [req.user.email]
-    });
-    const hoursAlerts = hoursAlertsRes.rows;
+    // Week boundaries come from timesheetService.weekStartOf so this matches
+    // Log My Hours exactly (weeks moved to a Saturday start; the old SQL
+    // assumed Sunday and never found the real row, so the reminder stuck).
+    const melNow = new Date(new Date().toLocaleString('en-US', { timeZone: TIMESHEET_TZ }));
+    const melToday = `${melNow.getFullYear()}-${String(melNow.getMonth() + 1).padStart(2, '0')}-${String(melNow.getDate()).padStart(2, '0')}`;
+    const curWeekStart = timesheetSvc.weekStartOf(melToday);
+    // Due Thursday: fire from Thursday 8am Melbourne until the week is submitted.
+    const thu = new Date(`${curWeekStart}T08:00:00`); thu.setDate(thu.getDate() + ((4 - thu.getDay() + 7) % 7));
+    let hoursAlerts = [];
+    if (melNow >= thu) {
+      const sub = await db.execute({
+        sql: `SELECT 1 FROM timesheet_weeks WHERE LOWER(user_email) = LOWER(?) AND week_start_date = ?::date AND status != 'draft' LIMIT 1`,
+        args: [req.user.email, curWeekStart]
+      });
+      if (!sub.rows.length) hoursAlerts = [{ week_start: curWeekStart, week_end: timesheetSvc.weekEndOf(curWeekStart) }];
+    }
 
     // Anyone @mentioned either in a task note OR a task description —
     // informational, dismissible via notification_dismissals same as
