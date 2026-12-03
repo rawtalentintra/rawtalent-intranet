@@ -147,9 +147,19 @@ async function collect() {
   })).rows : [];
   const byEmail = new Map(rt.map(r => [r.email, r]));
   const byPhone = new Map(rt.map(r => [normPhone(r.contact_no), r]).filter(([k]) => k));
+  // Resume link (Joy, 3 Dec): newest JobAdder "Resume" attachment, opened through HeartBeat's
+  // existing attachment viewer (needs a HeartBeat login; .docx renders as PDF).
+  for (let i = 0; i < list.length; i += 8) {
+    await Promise.all(list.slice(i, i + 8).map(async p => {
+      try {
+        const items = ((await jaGet(`/candidates/${p.id}/attachments`)).items || []).filter(a => a.type === 'Resume').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        if (items[0]) p.resume = `https://rawtalent-internal.app/api/jobadder/candidates/${p.id}/attachments/${items[0].attachmentId}?filename=${encodeURIComponent(items[0].fileName || 'resume')}`;
+      } catch { /* leave blank */ }
+    }));
+  }
   return list.sort((a, b) => String(b.applied).localeCompare(String(a.applied))).map(p => {
     const m = byEmail.get(p.email.toLowerCase()) || byPhone.get(normPhone(p.phone));
-    return { jobAdderId: p.id, applied: p.applied ? fmt(new Date(p.applied)) : '', appliedIso: p.applied || '', ad: [...p.ads].join(' + '), name: p.name, phone: p.phone, email: p.email, stage: p.stage,
+    return { jobAdderId: p.id, applied: p.applied ? fmt(new Date(p.applied)) : '', appliedIso: p.applied || '', ad: [...p.ads].join(' + '), name: p.name, resume: p.resume || '', phone: p.phone, email: p.email, stage: p.stage,
       registered: m ? 'Registered' : 'Not registered', rtStatus: m ? (RT_STATUS[m.status] || String(m.status ?? '')) : '', rtId: m ? String(m.user_id) : '',
       rtLink: m ? `https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${m.user_id}` : '' };
   });
