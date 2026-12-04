@@ -121,7 +121,7 @@ async function syncAllCandidates(triggeredBy) {
                   first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email,
                   contact_no = excluded.contact_no, is_active = excluded.is_active, is_deleted = excluded.is_deleted,
                   status = excluded.status, suburb = excluded.suburb, created_date = excluded.created_date,
-                  expiring_docs_count = excluded.expiring_docs_count, raw = excluded.raw, synced_at = now()`,
+                  expiring_docs_count = excluded.expiring_docs_count, raw = CASE WHEN rt_candidates_cache.raw IS DISTINCT FROM excluded.raw THEN excluded.raw ELSE rt_candidates_cache.raw END, synced_at = now()`,
           args: values
         });
       }
@@ -183,7 +183,7 @@ async function upsertCandidates(list) {
               first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email,
               contact_no = excluded.contact_no, is_active = excluded.is_active, is_deleted = excluded.is_deleted,
               status = excluded.status, suburb = excluded.suburb, created_date = excluded.created_date,
-              expiring_docs_count = excluded.expiring_docs_count, raw = excluded.raw, synced_at = now()`,
+              expiring_docs_count = excluded.expiring_docs_count, raw = CASE WHEN rt_candidates_cache.raw IS DISTINCT FROM excluded.raw THEN excluded.raw ELSE rt_candidates_cache.raw END, synced_at = now()`,
       args: [c.userId, c.firstName || null, c.lastName || null, c.email || null, c.contactNo || null,
         !!c.isActive, !!c.isDeleted, c.status ?? null, firstSuburb(c), c.createdDate || null, expiringDocsCount(c), JSON.stringify(c)]
     });
