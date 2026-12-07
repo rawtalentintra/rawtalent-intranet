@@ -7,7 +7,7 @@ Shared checklist for app and CLI sessions. Update in place: tick items, add new 
 - [x] Dormant rule (done 3 Dec): 2x usual gap (not 3x), no 6-month cap, exclude Edge (in administration) - services/dormantService.js dormantWindow()
 - [ ] Phase 2 reminders (PARKED: Joy wants to discuss first, big decision)
 - [ ] Conversion metrics
-- [ ] Email metrics in HeartBeat
+- [x] Email metrics in HeartBeat (already built 1 Dec: Desktop > Email Journeys, super_admin only)
 - [ ] Smart Routing map
 - [ ] Staffing summary times
 
