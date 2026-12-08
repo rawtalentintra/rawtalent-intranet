@@ -1306,6 +1306,17 @@
             <div id="uniformFilters" style="display:flex;gap:8px;flex-wrap:wrap"></div>
             <input id="uniformSearch" class="form-control" placeholder="Search name or centre" style="max-width:240px;margin-left:auto" oninput="renderUniforms()">
           </div>
+          <div class="admin-table-card" style="padding:12px 16px;margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+            <div><div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">State</div><div id="uniStatePills" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+            <div style="min-width:260px;flex:1"><label for="uniCentreSelect" style="font-size:12px;color:var(--text-muted)">Centre</label>
+              <select id="uniCentreSelect" class="form-control" onchange="uniPickCentre(this.value)"><option value="">Loading centres…</option></select></div>
+            <div style="min-width:220px;flex:1;position:relative"><label for="uniCentreSearch" style="font-size:12px;color:var(--text-muted)">Or type a centre name or suburb</label>
+              <input id="uniCentreSearch" class="form-control" autocomplete="off" placeholder="e.g. Bambini Hampton" oninput="uniCentreSearchInput()">
+              <div id="uniCentreResults" style="display:none;position:absolute;z-index:50;left:0;right:0;background:#fff;border:1px solid var(--gray-200);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);max-height:260px;overflow:auto"></div></div>
+            <div><label for="uniRadius" style="font-size:12px;color:var(--text-muted)">Within</label>
+              <select id="uniRadius" class="form-control" onchange="renderUniforms()"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="15">15 km</option><option value="25">25 km</option><option value="50">50 km</option></select></div>
+            <button type="button" class="btn-secondary" id="uniClearCentre" style="display:none" onclick="uniPickCentre('')">Clear centre</button>
+          </div>
           <div class="admin-table-card" style="padding:8px 8px 4px;overflow-x:auto"><div id="uniformTable"></div></div>
         </div>
       </div>
@@ -11963,6 +11974,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not load uniforms');
         uniformData = data;
+        uniLoadMap();
         $('uniformStamp').textContent = 'Updated ' + new Date(data.generatedAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
         renderUniforms();
         $('uniformBody').style.display = 'block';
@@ -11971,8 +11983,61 @@
     }
     function setUniformFilter(k) { uniformFilter = k; renderUniforms(); }
     function setUniformScope(k) { uniformScope = k; uniformFilter = 'all'; loadUniforms(); }
+    // Centre / state filter, same idea as Micropods' educator map: pick a centre,
+    // show educators living within X km. Locations come from /api/micropods/educator-map.
+    let uniMap = null, uniState = 'all', uniCentre = null;
+    const UNI_STATES = [['all', 'All'], ['VIC', 'VIC'], ['SA', 'SA'], ['QLD', 'QLD'], ['NT', 'NT'], ['ACT', 'ACT'], ['WA', 'WA']];
+    async function uniLoadMap() {
+      if (uniMap) return;
+      try {
+        const d = await fetch('/api/micropods/educator-map').then(r => r.json());
+        if (d.error) throw new Error(d.error);
+        uniMap = { centres: d.centres || [], byId: new Map((d.educators || []).map(e => [String(e.userId), e])) };
+      } catch { uniMap = { centres: [], byId: new Map(), failed: true }; }
+      uniRenderCentreSelect(); renderUniforms();
+    }
+    function uniRenderCentreSelect() {
+      const sel = document.getElementById('uniCentreSelect'); if (!sel || !uniMap) return;
+      if (uniMap.failed) { sel.innerHTML = '<option value="">Centres could not load</option>'; return; }
+      const by = {};
+      uniMap.centres.forEach((c, i) => { if (uniState !== 'all' && c.state !== uniState) return; (by[c.state || 'Other'] = by[c.state || 'Other'] || []).push([c, i]); });
+      sel.innerHTML = '<option value="">Select a centre</option>' + Object.keys(by).sort().map(st => `<optgroup label="${escHtml(st)}">${by[st].sort((a, b) => a[0].name.localeCompare(b[0].name)).map(([c, i]) => `<option value="${i}" ${uniCentre === i ? 'selected' : ''}>${escHtml(c.name)}${c.suburb ? ' (' + escHtml(c.suburb) + ')' : ''}</option>`).join('')}</optgroup>`).join('');
+    }
+    function uniSetState(st) { uniState = st; if (uniCentre != null && st !== 'all' && uniMap.centres[uniCentre].state !== st) uniCentre = null; uniRenderCentreSelect(); renderUniforms(); }
+    function uniPickCentre(v) {
+      uniCentre = v === '' || v == null ? null : Number(v);
+      document.getElementById('uniCentreSearch').value = '';
+      document.getElementById('uniCentreResults').style.display = 'none';
+      uniRenderCentreSelect(); renderUniforms();
+    }
+    function uniCentreSearchInput() {
+      const q = document.getElementById('uniCentreSearch').value.toLowerCase().trim();
+      const box = document.getElementById('uniCentreResults');
+      if (!q || !uniMap) { box.style.display = 'none'; return; }
+      const m = uniMap.centres.map((c, i) => [c, i]).filter(([c]) => (c.name + ' ' + (c.suburb || '')).toLowerCase().includes(q)).slice(0, 10);
+      box.innerHTML = m.length ? m.map(([c, i]) => `<div style="padding:8px 12px;cursor:pointer;font-size:13px" onmousedown="uniPickCentre(${i})">${escHtml(c.name)} <span style="color:var(--text-muted);font-size:12px">${escHtml([c.suburb, c.state].filter(Boolean).join(', '))}</span></div>`).join('') : '<div style="padding:8px 12px;font-size:13px;color:var(--text-muted)">No centres match</div>';
+      box.style.display = 'block';
+    }
+    function uniKm(a, b) {
+      const R = 6371, t = x => x * Math.PI / 180, dLat = t(b.lat - a.lat), dLng = t(b.lng - a.lng);
+      return 2 * R * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLng / 2) ** 2));
+    }
+    function uniLocFilter(list) {
+      document.getElementById('uniStatePills').innerHTML = UNI_STATES.map(([k, l]) => `<button class="qa-btn" style="${uniState === k ? 'background:var(--navy);color:#fff' : ''}" onclick="uniSetState('${k}')">${l}</button>`).join('');
+      document.getElementById('uniClearCentre').style.display = uniCentre != null ? '' : 'none';
+      if (!uniMap) return list;
+      const loc = e => uniMap.byId.get(e.educatorUserId);
+      if (uniCentre != null) {
+        const c = uniMap.centres[uniCentre], r = Number(document.getElementById('uniRadius').value) || 10;
+        return list.map(e => { const p = loc(e); return { ...e, distanceKm: p && p.lat != null ? uniKm(p, c) : null }; })
+          .filter(e => e.distanceKm != null && e.distanceKm <= r);
+      }
+      if (uniState !== 'all') return list.filter(e => (loc(e) || {}).state === uniState);
+      return list;
+    }
+
     function renderUniforms() {
-      const all = uniformData.educators;
+      const all = uniLocFilter(uniformData.educators);
       const tests = {
         all: () => true, list: e => e.onUniformList, upcoming: e => e.upcoming > 0,
         noShirt: e => !e.hasShirt, noHat: e => !e.hasHat, complete: e => e.hasShirt && e.hasHat
@@ -11997,7 +12062,7 @@
       const td = (h, st = '') => `<td style="padding:8px 10px;font-size:13px;vertical-align:middle;${st}">${h}</td>`;
       const w = uniformData.weights;
       const scoreTip = `Past 12 months: +${w.shift} per completed shift, +${w.recent} more if in the last 90 days, +${w.requested} per booking a centre requested them by name, +${w.favourite} per centre favourite, ${w.cancelled} per shift they cancelled`;
-      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('#')}${th('Educator')}${th('Score ⓘ', scoreTip)}${th('Shifts (12m)')}${th('Requested')}${th('Favourite at')}${th('Cancelled')}${th('Bambini')}${th('Next shift')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
+      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('#')}${th('Educator')}${th('Score ⓘ', scoreTip)}${th('Shifts (12m)')}${th('Requested')}${th('Favourite at')}${th('Cancelled')}${th('Bambini')}${uniCentre != null ? th('Distance') : ''}${th('Next shift')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
         ${td(e.rank, 'color:var(--text-muted)')}
         ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(e.educatorUserId)}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a>${e.onUniformList ? ' <span title="On Liam\'s uniform list" style="font-size:11px">👕</span>' : ''}<div style="font-size:11.5px;color:var(--text-muted)">${escHtml([e.suburb, e.phone].filter(Boolean).join(' · '))}</div>`)}
         ${td(`<strong>${e.score}</strong>`)}
@@ -12005,6 +12070,7 @@
         ${td(e.requested || '—')}${td(e.favourites ? e.favourites + ' centre' + (e.favourites > 1 ? 's' : '') : '—')}
         ${td(e.cancelled || '—', e.cancelled ? 'color:#c0392b' : '')}
         ${td(e.bambiniShifts ? `${e.bambiniShifts} <span style="font-size:11px;color:var(--text-muted)">${escHtml(e.bambiniCentres.join(', '))}</span>` : '—')}
+        ${uniCentre != null ? td(e.distanceKm != null ? e.distanceKm.toFixed(1) + ' km' : '—') : ''}
         ${td(fmt(e.nextShift))}
         ${td(`<input type="checkbox" ${e.hasShirt ? 'checked' : ''} onchange="saveUniform('${e.educatorUserId}', {hasShirt: this.checked})" style="width:18px;height:18px">`)}
         ${td(`<select class="form-control" style="padding:4px 6px;min-width:70px" onchange="saveUniform('${e.educatorUserId}', {shirtSize: this.value})"><option value="">—</option>${uniformData.sizes.map(z => `<option ${e.shirtSize === z ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
