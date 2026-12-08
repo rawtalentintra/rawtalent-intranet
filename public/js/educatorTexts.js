@@ -80,7 +80,33 @@
     .tx-table th{position:sticky;top:0;background:#fff;text-align:left;padding:8px;font-size:11px;color:var(--text-muted);border-bottom:1px solid var(--gray-200)}
     .tx-table td{padding:7px 8px;border-bottom:1px solid var(--gray-100)}
     .tx-ok{color:#15803d;font-weight:600}.tx-no{color:#b91c1c;font-weight:600}
-    @media (max-width:860px){.tx-grid{grid-template-columns:1fr}}
+    .rp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+    .rp-card{background:#fff;border:1px solid var(--gray-100);border-radius:12px;padding:14px 16px}
+    .rp-k{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+    .rp-v{font-size:26px;font-weight:800;color:var(--navy);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+    .rp-s{font-size:12px;color:var(--text-muted)}
+    .rp-box{background:#fff;border:1px solid var(--gray-100);border-radius:12px;padding:16px;margin-bottom:14px}
+    .rp-box h3{margin:0 0 4px;font-size:15px;color:var(--navy)}
+    .rp-sub{font-size:12.5px;color:var(--text-muted);margin-bottom:12px}
+    .rp-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .rp-bars{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--gray-200);padding-top:18px}
+    .rp-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative;min-width:0}
+    .rp-bar{width:100%;max-width:34px;border-radius:4px 4px 0 0;background:#2563eb}
+    .rp-bar.in{background:#93c5fd;border-radius:0}
+    .rp-col:hover .rp-tip{display:block}
+    .rp-tip{display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;font-size:11.5px;padding:6px 8px;border-radius:6px;white-space:nowrap;z-index:5;pointer-events:none}
+    .rp-lab{display:flex;gap:3px;font-size:10.5px;color:var(--text-muted);margin-top:4px}
+    .rp-lab span{flex:1;text-align:center;min-width:0;overflow:hidden}
+    .rp-top{font-size:10px;color:var(--text-muted);margin-bottom:2px;font-variant-numeric:tabular-nums}
+    .rp-key{display:flex;gap:14px;font-size:12px;color:var(--text-muted);margin-top:8px}
+    .rp-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+    .rp-st{border-radius:999px;font-size:11px;font-weight:700;padding:2px 9px;white-space:nowrap}
+    .rp-st.Needs{background:#fee2e2;color:#991b1b}.rp-st.Check{background:#fef3c7;color:#92400e}.rp-st.Fixed{background:#dcfce7;color:#166534}.rp-st.Info{background:#f1f5f9;color:#475569}
+    .rp-ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:10px;padding:10px 14px;font-weight:600;font-size:13.5px;margin-bottom:12px}
+    .rp-bad{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 14px;font-weight:600;font-size:13.5px;margin-bottom:12px}
+    .rp-tip-line{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;font-size:13px;color:#78350f;margin-bottom:8px}
+    .rp-scroll{overflow-x:auto}
+    @media (max-width:860px){.tx-grid{grid-template-columns:1fr}.rp-two{grid-template-columns:1fr}}
   </style>`;
 
   async function loadUsage() { try { S.usage = await api('/api/educator-texts/usage'); } catch { S.usage = null; } }
@@ -88,7 +114,7 @@
     const u = S.usage; if (!u) return '';
     const left = Math.max(0, u.dailyLimit - u.usedToday);
     return `<div class="tx-bar">
-      <div class="tx-switch"><button class="${S.view === 'inbox' ? 'on' : ''}" onclick="txView('inbox')">💬 Inbox${S.unread ? ` <span class="tx-badge" id="txUnreadBadge">${S.unread}</span>` : ''}</button><button class="${S.view === 'new' ? 'on' : ''}" onclick="txView('new')">✉️ New text</button></div>
+      <div class="tx-switch"><button class="${S.view === 'inbox' ? 'on' : ''}" onclick="txView('inbox')">💬 Inbox${S.unread ? ` <span class="tx-badge" id="txUnreadBadge">${S.unread}</span>` : ''}</button><button class="${S.view === 'new' ? 'on' : ''}" onclick="txView('new')">✉️ New text</button>${u.canSeeReport ? `<button class="${S.view === 'report' ? 'on' : ''}" onclick="txView('report')">📊 Report</button>` : ''}</div>
       <span class="tx-pill ${left < 30 ? 'warn' : ''}" title="Your own daily limit: counts only texts you sent today. Each SMS is billed per 160-character segment">You: ${u.usedToday} / ${u.dailyLimit} segments today</span>
       ${u.spend ? `<span class="tx-pill" title="Estimated at $${u.costPerSegmentAud.toFixed(2)} per segment; Twilio's bill is the final figure">💲 Spent today $${u.spend.todayMine.toFixed(2)} (team $${u.spend.todayTeam.toFixed(2)}) · this month $${u.spend.monthMine.toFixed(2)} (team $${u.spend.monthTeam.toFixed(2)})</span>` : ''}
       ${u.inSendWindow ? '' : '<span class="tx-pill warn">Outside 8am-8pm: texts wait until morning</span>'}
@@ -515,10 +541,94 @@
       } catch (err) { /* cached values stay */ }
     }, 500);
   }
+
+  // ── Report (Joy, 8 Dec 2026): spend, patterns, delivery and errors ──
+  async function loadReport(fresh) {
+    try { S.report = await api('/api/educator-texts/report' + (fresh ? '?fresh=1' : '')); S.reportErr = null; }
+    catch (e) { S.report = null; S.reportErr = e.message; }
+  }
+  window.txReportRefresh = async () => { S.report = null; render(); await loadReport(true); render(); };
+  const money = n => `US$${(Number(n) || 0).toFixed(2)}`;
+  const pct = (a, b) => b ? `${Math.round(a / b * 100)}%` : '—';
+  const mins = m => m == null ? '—' : m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`;
+  const dShort = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+  function bars(items, label, tip, stacked) {
+    const max = Math.max(1, ...items.map(x => stacked ? x.a + x.b : x.a));
+    const every = Math.ceil(items.length / 16);
+    return `<div class="rp-bars">${items.map(x => `<div class="rp-col"><div class="rp-tip">${tip(x)}</div>
+        ${!stacked && x.a ? `<div class="rp-top">${x.top ?? ''}</div>` : ''}
+        ${stacked ? `<div class="rp-bar in" style="height:${x.b / max * 100}%"></div>` : ''}<div class="rp-bar" style="height:${x.a / max * 100}%;${stacked && x.b ? 'border-radius:0' : ''}"></div></div>`).join('')}</div>
+      <div class="rp-lab">${items.map((x, i) => `<span>${i % every === 0 ? esc(label(x)) : ''}</span>`).join('')}</div>`;
+  }
+  function reportHtml() {
+    if (S.reportErr) return `<div class="rp-bad">Couldn't load the report: ${esc(S.reportErr)}</div>`;
+    const r = S.report; if (!r) return '<div class="spinner-wrap"><div class="spinner"></div></div>';
+    const w = r.windows, d = r.delivery, rp = r.replies;
+    const open = r.errors.filter(e => e.status === 'Needs fixing').length, check = r.errors.filter(e => e.status === 'Check').length;
+    const statusBox = r.cioError ? `<div class="rp-bad">⚠️ Couldn't read Customer.io, so delivery and reply checks are missing: ${esc(r.cioError)}</div>`
+      : open ? `<div class="rp-bad">🚨 ${open} ${open === 1 ? 'problem needs' : 'problems need'} fixing. See the list below.</div>`
+      : `<div class="rp-ok">✅ Nothing needs fixing. ${pct(d.delivered, d.delivered + d.notDelivered)} of texts reached the phone and every reply Customer.io received is in the HeartBeat inbox.${check ? ` ${check} to double-check below.` : ''}</div>`;
+    const tips = [];
+    if (r.emoji.extraSegments) tips.push(`😇 <b>Emojis are the biggest avoidable cost.</b> ${r.emoji.texts} texts had an emoji or special character, which switches the whole text to a 70-character alphabet. They used ${r.emoji.segments} segments where ${r.emoji.plainSegments} would have done: <b>${r.emoji.extraSegments} extra segments (${money(r.emoji.extraCost)})</b>. Leaving emojis out of group texts roughly halves their cost.`);
+    if (r.long.texts) tips.push(`📏 ${r.long.texts} other texts ran past 160 characters and were billed as ${r.long.segments} segments. Every 153 characters past that costs one more segment, so shorter texts are cheaper.`);
+    if (r.numbersOnly) tips.push(`📱 ${r.numbersOnly} texts went to a typed-in number rather than an educator in RT, so they don't show on that educator's record.`);
+    const daily = r.daily.map(x => ({ a: x.cost, top: x.cost ? '$' + x.cost.toFixed(2) : '', x }));
+    const hours = r.hours.filter(h => h.hour >= 6 && h.hour <= 21).map(h => ({ a: h.sent, b: h.replies, h }));
+    const wk = r.weekdays.map(x => ({ a: x.sent, b: x.replies, x }));
+    const hr = h => h === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' : (h - 12) + 'p';
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <div><div style="font-size:18px;font-weight:800;color:var(--navy)">SMS report</div>
+          <div class="rp-sub" style="margin:0">Since the first text on ${esc(dShort(r.firstDay))}. Times are Melbourne time. Updated ${esc(new Date(r.generatedAt).toLocaleTimeString('en-AU', { timeZone: 'Australia/Melbourne', hour: 'numeric', minute: '2-digit' }))}.</div></div>
+        <button class="tx-chip" onclick="txReportRefresh()">↻ Refresh</button></div>
+      ${statusBox}
+      <div class="rp-cards">
+        <div class="rp-card"><div class="rp-k">Spent today</div><div class="rp-v">${money(w.today.cost)}</div><div class="rp-s">${w.today.sent} texts · ${w.today.replies} replies</div></div>
+        <div class="rp-card"><div class="rp-k">Last 7 days</div><div class="rp-v">${money(w.last7.cost)}</div><div class="rp-s">${w.last7.sent} texts · ${w.last7.segments} segments</div></div>
+        <div class="rp-card"><div class="rp-k">${esc(w.monthLabel)} so far</div><div class="rp-v">${money(w.month.cost)}</div><div class="rp-s">On pace for ${money(w.monthPace)} this month</div></div>
+        <div class="rp-card"><div class="rp-k">All time</div><div class="rp-v">${money(w.all.cost)}</div><div class="rp-s">${w.all.sent} texts · ${w.all.replies} replies</div></div>
+        <div class="rp-card"><div class="rp-k">Reached the phone</div><div class="rp-v">${pct(d.delivered, d.delivered + d.notDelivered)}</div><div class="rp-s">${d.delivered} delivered · ${d.notDelivered} not${d.noReceipt ? ` · ${d.noReceipt} no receipt` : ''}${d.medianSeconds != null ? ` · usually in ${Math.round(d.medianSeconds)}s` : ''}</div></div>
+        <div class="rp-card"><div class="rp-k">Educators who replied</div><div class="rp-v">${pct(rp.peopleReplied, rp.peopleTexted)}</div><div class="rp-s">${rp.peopleReplied} of ${rp.peopleTexted} texted · usually within ${mins(rp.medianMinutes)}</div></div>
+        <div class="rp-card"><div class="rp-k">Unread replies</div><div class="rp-v">${rp.unread}</div><div class="rp-s">${rp.oldestUnread ? 'Oldest from ' + esc(rp.oldestUnread) : 'Inbox is clear'}</div></div>
+      </div>
+
+      <div class="rp-box"><h3>Errors and issues</h3>
+        <div class="rp-sub">Every text that didn't go out or didn't arrive, and every reply that was slow to reach HeartBeat. <b>Needs fixing</b> means someone has to act. <b>Fixed</b> means it went wrong but is sorted.</div>
+        ${r.errors.length ? `<div class="rp-scroll"><table class="tx-table"><thead><tr><th>Status</th><th>When</th><th>What happened</th><th>Who</th><th>Sent by</th><th>Details</th><th>What to do</th></tr></thead><tbody>
+          ${r.errors.map(e => `<tr><td><span class="rp-st ${esc(e.status.split(' ')[0])}">${esc(e.status)}</span></td><td style="white-space:nowrap">${esc(e.when)}</td><td><b>${esc(e.what)}</b></td><td>${esc(e.who || '')}</td><td>${esc(e.staff || '')}</td><td style="color:var(--text-muted)">${esc(e.detail)}</td><td>${esc(e.todo)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="rp-ok" style="margin:0">No errors. Every text arrived and every reply reached HeartBeat.</div>'}</div>
+
+      ${tips.length ? `<div class="rp-box"><h3>Ways to spend less</h3><div class="rp-sub">From the texts sent so far.</div>${tips.map(t => `<div class="rp-tip-line">${t}</div>`).join('')}</div>` : ''}
+
+      <div class="rp-box"><h3>Spend per day</h3><div class="rp-sub">Texts sent plus replies received, at Twilio's price. Point at a bar for the detail.</div>
+        ${bars(daily, x => dShort(x.x.day), x => `${esc(dShort(x.x.day))}: ${money(x.x.cost)} · ${x.x.sent} texts (${x.x.segments} segments) · ${x.x.replies} replies`)}</div>
+
+      <div class="rp-two">
+        <div class="rp-box"><h3>Time of day</h3><div class="rp-sub">When texts go out and when educators reply.</div>
+          ${bars(hours, x => hr(x.h.hour), x => `${hr(x.h.hour)}: ${x.h.sent} sent · ${x.h.replies} replies`, true)}
+          <div class="rp-key"><span><i style="background:#2563eb"></i>Sent</span><span><i style="background:#93c5fd"></i>Replies</span></div></div>
+        <div class="rp-box"><h3>Day of week</h3><div class="rp-sub">Which days the team texts most.</div>
+          ${bars(wk, x => x.x.day, x => `${x.x.day}: ${x.x.sent} sent · ${x.x.replies} replies`, true)}
+          <div class="rp-key"><span><i style="background:#2563eb"></i>Sent</span><span><i style="background:#93c5fd"></i>Replies</span></div></div>
+      </div>
+
+      <div class="rp-box"><h3>Who's texting</h3><div class="rp-sub">All time. A segment is one 160-character chunk (70 with an emoji); each is billed.</div>
+        <div class="rp-scroll"><table class="tx-table"><thead><tr><th>Sent by</th><th>Texts</th><th>People</th><th>Segments</th><th>Segments per text</th><th>Long texts</th><th>With emoji</th><th>Held back</th><th>Spend</th></tr></thead><tbody>
+          ${r.staff.map(s => `<tr><td><b>${esc(s.staff)}</b></td><td>${s.sent}</td><td>${s.people}</td><td>${s.segments}</td><td>${s.sent ? (s.segments / s.sent).toFixed(1) : '—'}</td><td>${s.long}</td><td>${s.emoji ? `<span class="tx-no">${s.emoji}</span>` : 0}</td><td>${s.skipped}</td><td><b>${money(s.cost)}</b></td></tr>`).join('')}
+        </tbody></table></div></div>
+
+      <details class="rp-box"><summary style="cursor:pointer;font-weight:700;color:var(--navy)">How these numbers are worked out</summary>
+        <div class="rp-sub" style="margin-top:8px;line-height:1.6">
+          Cost is Twilio's list price in US dollars: US$${r.prices.auOut} per segment sent to an Australian mobile, US$${r.prices.phOut} to the Philippines, US$${r.prices.in} per segment received. The Twilio invoice is the final figure. The "Spent" pill at the top of the SMS screen uses a rough A$0.08 per segment, so it reads a little higher.<br>
+          "Reached the phone" comes from Customer.io's delivery receipt for each text. Replies come from Customer.io automation #54, which hands each reply to HeartBeat.<br>
+          "Educators who replied" counts people texted who wrote back at least once. "Usually within" is the middle reply time, for replies within 48 hours of a text.<br>
+          "On pace for" is this month's spend so far, spread over the whole month.</div></details>`;
+  }
+
   function render(snap, skip) {
     const root = document.getElementById('resultsList'); if (!root || (typeof currentMode !== 'undefined' && currentMode !== 'texts')) return;
     const keep = snap || snapScroll();
-    swap(root, `${css}<div class="tx-wrap">${usageBar()}<div id="txBox">${S.view === 'inbox' ? inboxHtml() : newHtml()}</div></div>`);
+    swap(root, `${css}<div class="tx-wrap">${usageBar()}<div id="txBox">${S.view === 'inbox' ? inboxHtml() : S.view === 'report' ? reportHtml() : newHtml()}</div></div>`);
     restoreScroll(keep, skip || []);
     if (S.view === 'inbox' && S.open) txCount('txReply', 'txReplyCount');
   }
@@ -534,6 +644,7 @@
   window.txView = async v => {
     if (v === S.view) return;
     S.view = v; keepBarInPlace(() => render({ y: window.scrollY, p: {} }));
+    if (v === 'report') { await loadReport(); keepBarInPlace(() => render()); }
     if (v === 'new' && !S.aud) { try { S.aud = await api('/api/educator-texts/audience'); } catch (e) { say(e.message, 'error'); } keepBarInPlace(() => render()); }
   };
 

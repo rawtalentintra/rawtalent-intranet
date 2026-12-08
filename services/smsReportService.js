@@ -272,4 +272,187 @@ async function runDailyReport({ force = false } = {}) {
   return { sent, day };
 }
 
-module.exports = { checkReplies, runDailyReport, build, reportText };
+
+// ---- SMS audit page (Joy, 8 Dec 2026) --------------------------------------
+// Everything for the SMS → Report tab: spend, patterns, delivery and an error
+// list that says plainly what needs fixing and what is already fixed.
+// Read-only on Customer.io. Cached 2 minutes so opening the tab twice is cheap.
+let auditCache = { at: 0, data: null };
+const GSM_RE = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
+const smartFix = t => String(t || '').replace(/[‘’‚′]/g, "'").replace(/[“”„″]/g, '"').replace(/[–—‒−]/g, '-').replace(/…/g, '...').replace(/ /g, ' ');
+const gsmSegs = n => (n <= 160 ? 1 : Math.ceil(n / 153));
+
+async function buildAudit({ fresh = false } = {}) {
+  if (!fresh && auditCache.data && Date.now() - auditCache.at < 120000) return auditCache.data;
+  const db = getDb();
+  const rows = (await db.execute({
+    sql: `SELECT id, direction, status, error, segments, phone, educator_id, trim(educator_name) AS person, recipient_type,
+                 cio_delivery_id, read_at, body,
+                 coalesce(nullif(regexp_replace(sent_by_name, ' — .*$', ''), ''), sent_by_email) AS staff,
+                 extract(epoch FROM created_at)::bigint AS ts,
+                 (created_at AT TIME ZONE '${TZ}')::date::text AS day,
+                 extract(hour FROM created_at AT TIME ZONE '${TZ}')::int AS hour,
+                 extract(isodow FROM created_at AT TIME ZONE '${TZ}')::int AS dow
+          FROM sms_messages ORDER BY created_at`, args: []
+  })).rows.map(r => ({ ...r, ts: Number(r.ts) }));
+
+  // Customer.io: delivery result of each text sent, and every reply received.
+  let cioError = null, replyMsgs = [];
+  const outById = new Map();
+  try {
+    replyMsgs = await messages({ campaign_id: REPLY_CAMPAIGN }, Math.floor(Date.now() / 1000) - 120 * 86400);
+    const ids = rows.filter(r => r.direction === 'out' && r.status === 'sent' && r.cio_delivery_id).map(r => String(r.cio_delivery_id)).slice(-600);
+    for (let i = 0; i < ids.length; i += 8) {
+      const got = await Promise.all(ids.slice(i, i + 8).map(id => cio(`/v1/messages/${encodeURIComponent(id)}`).then(d => d.message || null).catch(() => null)));
+      got.filter(Boolean).forEach(m => outById.set(String(m.id), m));
+    }
+  } catch (err) { cioError = err.message; }
+
+  const today = melbDay();
+  const month = today.slice(0, 7);
+  const dayDiff = d => Math.round((Date.parse(today) - Date.parse(d)) / 86400000);
+  const isPh = r => /^\+?63/.test(String(r.phone || '').replace(/[^\d+]/g, ''));
+  const costRow = r => r.direction === 'in' ? (Number(r.segments) || 1) * PRICE.in
+    : r.status === 'sent' ? (Number(r.segments) || 1) * (isPh(r) ? PRICE.phOut : PRICE.auOut) : 0;
+  const out = rows.filter(r => r.direction === 'out' && r.status === 'sent');
+  const inn = rows.filter(r => r.direction === 'in');
+  const sum = (a, f) => a.reduce((s, r) => s + f(r), 0);
+
+  const win = pred => {
+    const o = out.filter(r => pred(r.day)), i = inn.filter(r => pred(r.day));
+    return { sent: o.length, segments: sum(o, r => Number(r.segments) || 1), replies: i.length, cost: +(sum(o, costRow) + sum(i, costRow)).toFixed(2) };
+  };
+  const [yy, mm] = month.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  const dayOfMonth = Number(today.slice(8, 10));
+  const monthW = win(d => d.startsWith(month));
+  const windows = {
+    today: win(d => d === today), last7: win(d => dayDiff(d) < 7), month: monthW,
+    all: win(() => true),
+    monthPace: +(monthW.cost / dayOfMonth * daysInMonth).toFixed(2), monthLabel: new Intl.DateTimeFormat('en-AU', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(yy, mm - 1, 1)))
+  };
+
+  // Day by day, from the first text to today (days with nothing show as 0).
+  const daily = [];
+  if (rows.length) {
+    for (let d = new Date(rows[0].day + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= today; d.setUTCDate(d.getUTCDate() + 1)) {
+      const k = d.toISOString().slice(0, 10);
+      const w = win(x => x === k);
+      daily.push({ day: k, ...w });
+    }
+  }
+
+  // Who sends, and how much it costs.
+  const staffMap = new Map();
+  for (const r of rows.filter(x => x.direction === 'out')) {
+    const k = r.staff || 'Unknown';
+    const s = staffMap.get(k) || { staff: k, sent: 0, segments: 0, cost: 0, people: new Set(), long: 0, emoji: 0, skipped: 0, failed: 0 };
+    if (r.status === 'sent') { s.sent++; s.segments += Number(r.segments) || 1; s.cost += costRow(r); s.people.add(r.educator_id); if ((Number(r.segments) || 1) > 1) s.long++; }
+    if (r.status === 'skipped') s.skipped++;
+    if (r.status === 'failed') s.failed++;
+    staffMap.set(k, s);
+  }
+
+  // Emoji / special characters turn a text into the 70-character alphabet,
+  // so the same words cost 2-3x the segments.
+  const emoji = [];
+  for (const r of out) {
+    const t = smartFix(r.body);
+    if (GSM_RE.test(t)) continue;
+    const plain = gsmSegs([...t.replace(/[^\x00-\x7F£€¥èéùìòÇØøÅåÆæßÉÄÖÑÜäöñüà§¿¡]/gu, '')].length);
+    const extra = Math.max(0, (Number(r.segments) || 1) - plain);
+    emoji.push({ id: r.id, staff: r.staff, day: r.day, segments: Number(r.segments) || 1, plain, extra, extraCost: +(extra * (isPh(r) ? PRICE.phOut : PRICE.auOut)).toFixed(4) });
+  }
+  for (const e of emoji) { const s = staffMap.get(e.staff); if (s) s.emoji++; }
+  const staff = [...staffMap.values()].map(s => ({ ...s, people: s.people.size, cost: +s.cost.toFixed(2) })).sort((a, b) => b.cost - a.cost);
+
+  // When texts go out and when replies come back.
+  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, sent: 0, replies: 0 }));
+  out.forEach(r => hours[r.hour].sent++); inn.forEach(r => hours[r.hour].replies++);
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => ({ day: d, sent: out.filter(r => r.dow === i + 1).length, replies: inn.filter(r => r.dow === i + 1).length }));
+
+  // Replies: who wrote back, and how fast (first reply within 48h of a text to them).
+  const textedPeople = new Set(out.map(r => r.educator_id));
+  const repliedPeople = new Set(inn.filter(r => textedPeople.has(r.educator_id)).map(r => r.educator_id));
+  const waits = [];
+  for (const r of out) {
+    const nextOut = out.find(o => o.educator_id === r.educator_id && o.ts > r.ts);
+    const rep = inn.find(i => i.educator_id === r.educator_id && i.ts > r.ts && i.ts - r.ts < 48 * 3600 && (!nextOut || i.ts < nextOut.ts));
+    if (rep) waits.push((rep.ts - r.ts) / 60);
+  }
+  waits.sort((a, b) => a - b);
+  const median = a => a.length ? a[Math.floor(a.length / 2)] : null;
+  const unreadRows = inn.filter(r => !r.read_at);
+
+  // Delivery, from Customer.io's record of each text.
+  const fmtWhen = t => new Intl.DateTimeFormat('en-AU', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(t * 1000));
+  let delivered = 0, notDelivered = 0, noReceipt = 0, notChecked = 0;
+  const deliverySecs = [];
+  const errors = [];
+  for (const r of out) {
+    const m = r.cio_delivery_id && outById.get(String(r.cio_delivery_id));
+    if (!m) { notChecked++; continue; }
+    const k = m.metrics || {};
+    if (failedState(m)) {
+      notDelivered++;
+      errors.push({ status: 'Needs fixing', ts: r.ts, what: 'Text did not reach the phone', who: r.person, staff: r.staff,
+        detail: m.failure_message || 'The phone network rejected it (often a wrong or disconnected number).', todo: 'Check the number in RT, then call or text again.' });
+    } else if (+k.delivered) {
+      delivered++;
+      const secs = +k.delivered - (+k.sent || m.created);
+      deliverySecs.push(secs);
+      if (secs > 600) errors.push({ status: 'Info', ts: r.ts, what: 'Slow to arrive', who: r.person, staff: r.staff,
+        detail: `Reached the phone ${Math.round(secs / 60)} minutes after it was sent (phone off or no signal).`, todo: 'Nothing to do.' });
+    } else if (Date.now() / 1000 - r.ts > 3600) {
+      noReceipt++;
+      errors.push({ status: 'Check', ts: r.ts, what: 'No delivery receipt', who: r.person, staff: r.staff,
+        detail: 'Sent more than an hour ago and the phone network has not confirmed it arrived.', todo: 'If it matters, call to confirm.' });
+    }
+  }
+  deliverySecs.sort((a, b) => a - b);
+
+  // Texts HeartBeat held back or couldn't send.
+  for (const r of rows.filter(x => x.direction === 'out' && ['skipped', 'failed'].includes(x.status))) {
+    errors.push(r.status === 'failed'
+      ? { status: 'Needs fixing', ts: r.ts, what: 'Text failed to send', who: r.person, staff: r.staff, detail: r.error || 'No reason given.', todo: 'Try sending it again. If it fails again, ask Claude to look.' }
+      : { status: 'Info', ts: r.ts, what: 'Not sent (HeartBeat safety check)', who: r.person, staff: r.staff, detail: r.error || '', todo: 'Nothing to do. HeartBeat stopped it on purpose.' });
+  }
+
+  // Replies that didn't reach the HeartBeat inbox (Customer.io automation #54).
+  const who = await names(replyMsgs.map(m => m.customer_id).filter(Boolean));
+  let repliesFailedNow = 0, repliesFixed = 0;
+  for (const m of replyMsgs) {
+    const k = m.metrics || {};
+    const everFailed = (m.archived_metrics && m.archived_metrics.failed) || k.failed || k.manual_retry;
+    const nowFailed = failedState(m);
+    if (nowFailed) {
+      repliesFailedNow++;
+      errors.push({ status: 'Needs fixing', ts: m.created, what: 'Reply did not reach HeartBeat', who: who.get(String(m.customer_id)) || 'Unknown sender', staff: '',
+        detail: m.failure_message || 'Customer.io could not hand the reply to HeartBeat.', todo: `Ask Claude to "fix and resend the failed SMS replies", or retry it in Customer.io automation #${REPLY_CAMPAIGN}.` });
+    } else if (everFailed) {
+      repliesFixed++;
+      const at = +k.sent || +k.manual_retry;
+      errors.push({ status: 'Fixed', ts: m.created, what: 'Reply was late reaching HeartBeat', who: who.get(String(m.customer_id)) || 'Unknown sender', staff: '',
+        detail: `Failed at first${at ? `, resent ${fmtWhen(at)}` : ''}. It is in the inbox with the time the educator actually sent it.`, todo: 'Nothing to do.' });
+    }
+  }
+  const order = { 'Needs fixing': 0, Check: 1, Fixed: 2, Info: 3 };
+  errors.sort((a, b) => order[a.status] - order[b.status] || b.ts - a.ts);
+  errors.forEach(e => { e.when = fmtWhen(e.ts); });
+
+  const data = {
+    generatedAt: new Date().toISOString(), today, firstDay: rows[0]?.day || null, cioError,
+    prices: PRICE, windows, daily, staff, hours, weekdays,
+    emoji: { texts: emoji.length, segments: sum(emoji, e => e.segments), plainSegments: sum(emoji, e => e.plain), extraSegments: sum(emoji, e => e.extra), extraCost: +sum(emoji, e => e.extraCost).toFixed(2) },
+    long: (() => { const em = new Set(emoji.map(e => e.id)); const l = out.filter(r => (Number(r.segments) || 1) > 1 && !em.has(r.id)); return { texts: l.length, segments: sum(l, r => Number(r.segments)) }; })(),
+    replies: { received: inn.length, peopleTexted: textedPeople.size, peopleReplied: repliedPeople.size, medianMinutes: median(waits), unread: unreadRows.length,
+      oldestUnread: unreadRows.length ? fmtWhen(Math.min(...unreadRows.map(r => r.ts))) : null, cioReceived: replyMsgs.length, failedNow: repliesFailedNow, fixed: repliesFixed },
+    delivery: { sent: out.length, delivered, notDelivered, noReceipt, notChecked, medianSeconds: median(deliverySecs) },
+    numbersOnly: out.filter(r => r.recipient_type === 'number').length,
+    errors, needsFixing: errors.filter(e => e.status === 'Needs fixing').length
+  };
+  auditCache = { at: Date.now(), data };
+  return data;
+}
+
+module.exports = { checkReplies, runDailyReport, build, reportText, buildAudit };

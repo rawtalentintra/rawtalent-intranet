@@ -103,8 +103,17 @@ router.get('/usage', async (req, res) => {
     const cost = n => +(Number(n) * svc.LIMITS.costPerSegmentAud).toFixed(2);
     const spend = { todayMine: cost(sp.day_me), todayTeam: cost(sp.day_all), monthMine: cost(sp.month_me), monthTeam: cost(sp.month_all) };
     res.json({ spend: svc.canAnnounce(req.user) ? spend : null, usedToday: used, dailyLimit: svc.LIMITS.dailySegmentsPerSender, maxRecipients: svc.LIMITS.maxRecipientsPerSend,
-      cooldownHours: svc.LIMITS.cooldownHours, costPerSegmentAud: svc.LIMITS.costPerSegmentAud, inSendWindow: svc.inSendWindow(), canAnnounce: svc.canAnnounce(req.user), announceReady: svc.announceReady(), approvalOver: svc.APPROVAL_OVER, isApprover: svc.isApprover(req.user) });
+      cooldownHours: svc.LIMITS.cooldownHours, costPerSegmentAud: svc.LIMITS.costPerSegmentAud, inSendWindow: svc.inSendWindow(), canAnnounce: svc.canAnnounce(req.user), announceReady: svc.announceReady(), approvalOver: svc.APPROVAL_OVER, isApprover: svc.isApprover(req.user), canSeeReport: canSeeReport(req.user) });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// SMS audit / report tab (Joy, 8 Dec 2026). Spend is only shown to the people
+// who already see the spend counter (Joy and Sophia), plus super_admin.
+const canSeeReport = u => svc.canAnnounce(u) || u?.role === 'super_admin';
+router.get('/report', async (req, res) => {
+  if (!canSeeReport(req.user)) return res.status(403).json({ error: 'Only Joy and Sophia can see the SMS report.' });
+  try { res.json(await require('../services/smsReportService').buildAudit({ fresh: req.query.fresh === '1' })); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 router.post('/send', async (req, res) => {
