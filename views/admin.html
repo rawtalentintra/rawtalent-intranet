@@ -1283,7 +1283,7 @@
         <div class="admin-header">
           <div>
             <div class="admin-page-title">Uniforms</div>
-            <div class="admin-page-sub">Educators working Bambini shifts (past year and upcoming). Tick who already has a RawTalent shirt and hat. Changes save as you make them.</div>
+            <div class="admin-page-sub">Educators ranked by performance (hover Score for how it's worked out). Bambini shows educators on Bambini shifts plus everyone on Liam's uniform list; All educators shows the top 300. Tick who already has a RawTalent shirt and hat. Changes save as you make them.</div>
           </div>
           <div id="uniformStamp" style="font-size:12px;color:var(--text-muted)"></div>
         </div>
@@ -11943,12 +11943,12 @@
       a.download = `educators-${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${st}.csv`; a.click();
     }
 
-    let uniformData = null, uniformFilter = 'all';
+    let uniformData = null, uniformFilter = 'all', uniformScope = 'bambini';
     async function loadUniforms() {
       const $ = id => document.getElementById(id);
       $('uniformLoading').style.display = 'block'; $('uniformBody').style.display = 'none'; $('uniformError').style.display = 'none';
       try {
-        const res = await fetch('/api/uniforms');
+        const res = await fetch('/api/uniforms?scope=' + uniformScope);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not load uniforms');
         uniformData = data;
@@ -11959,32 +11959,41 @@
       finally { $('uniformLoading').style.display = 'none'; }
     }
     function setUniformFilter(k) { uniformFilter = k; renderUniforms(); }
+    function setUniformScope(k) { uniformScope = k; uniformFilter = 'all'; loadUniforms(); }
     function renderUniforms() {
       const all = uniformData.educators;
       const tests = {
-        all: () => true, upcoming: e => e.upcoming > 0,
+        all: () => true, list: e => e.onUniformList, upcoming: e => e.upcoming > 0,
         noShirt: e => !e.hasShirt, noHat: e => !e.hasHat, complete: e => e.hasShirt && e.hasHat
       };
       const n = k => all.filter(tests[k]).length;
       const card = (label, value, sub, color) => `<div class="admin-table-card" style="padding:18px 20px"><div style="font-size:30px;font-weight:800;line-height:1.1;color:${value ? (color || 'var(--navy)') : '#9ca3af'}">${value}</div><div style="font-size:13px;font-weight:700;color:var(--navy);margin-top:6px">${label}</div><div style="font-size:12px;color:var(--text-muted);margin-top:2px">${sub}</div></div>`;
       document.getElementById('uniformStats').innerHTML =
-        card('Bambini educators', all.length, 'past year + upcoming') +
-        card('Upcoming shifts', n('upcoming'), 'booked from today') +
+        card(uniformScope === 'all' ? 'Top educators' : 'Bambini educators', all.length, uniformScope === 'all' ? 'top 300 by score + uniform list' : 'Bambini shifts + uniform list') +
+        card('On uniform list', n('list'), "Liam's list") +
+        card('Has shirt', all.filter(e => e.hasShirt).length, 'ticked', '#15803d') +
         card('Need a shirt', n('noShirt'), 'not ticked yet', '#c0392b') +
-        card('Need a hat', n('noHat'), 'not ticked yet', '#c0392b') +
-        card('Fully kitted', n('complete'), 'shirt and hat', '#15803d');
-      const chips = [['all', 'All'], ['upcoming', 'Has upcoming shifts'], ['noShirt', 'Needs shirt'], ['noHat', 'Needs hat'], ['complete', 'Shirt + hat']];
-      document.getElementById('uniformFilters').innerHTML = chips.map(([k, l]) => `<button class="qa-btn" style="${uniformFilter === k ? 'background:var(--navy);color:#fff' : ''}" onclick="setUniformFilter('${k}')">${l} (${n(k)})</button>`).join('');
+        card('Need a hat', n('noHat'), 'not ticked yet', '#c0392b');
+      const scopeBtn = (k, l) => `<button class="qa-btn" style="${uniformScope === k ? 'background:var(--navy);color:#fff' : ''}" onclick="setUniformScope('${k}')">${l}</button>`;
+      const chips = [['all', 'All'], ['list', 'Uniform list'], ['upcoming', 'Has upcoming shifts'], ['noShirt', 'Needs shirt'], ['noHat', 'Needs hat'], ['complete', 'Shirt + hat']];
+      document.getElementById('uniformFilters').innerHTML = scopeBtn('bambini', 'Bambini') + scopeBtn('all', 'All educators') + '<span style="width:12px"></span>' +
+        chips.map(([k, l]) => `<button class="qa-btn" style="${uniformFilter === k ? 'background:#e0e7ff' : ''}" onclick="setUniformFilter('${k}')">${l} (${n(k)})</button>`).join('');
       const q = (document.getElementById('uniformSearch').value || '').toLowerCase().trim();
-      const rows = all.filter(tests[uniformFilter]).filter(e => !q || (e.name + ' ' + e.centres.join(' ')).toLowerCase().includes(q));
+      const rows = all.filter(tests[uniformFilter]).filter(e => !q || (e.name + ' ' + (e.suburb || '') + ' ' + e.bambiniCentres.join(' ')).toLowerCase().includes(q));
       const fmt = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '—';
-      const th = t => `<th style="text-align:left;padding:8px 10px;font-size:12px;color:var(--text-muted)">${t}</th>`;
+      const th = (t, tip) => `<th title="${tip || ''}" style="text-align:left;padding:8px 10px;font-size:12px;color:var(--text-muted)">${t}</th>`;
       const td = (h, st = '') => `<td style="padding:8px 10px;font-size:13px;vertical-align:middle;${st}">${h}</td>`;
-      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('Educator')}${th('Bambini centres')}${th('Shifts')}${th('Last')}${th('Next')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
-        ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(e.educatorUserId)}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a><div style="font-size:11.5px;color:var(--text-muted)">${escHtml(e.phone || '')}</div>`)}
-        ${td(escHtml(e.centres.join(', ')))}
-        ${td(`${e.shifts}${e.upcoming ? ` <span style="font-size:11px;color:#15803d">(${e.upcoming} upcoming)</span>` : ''}`)}
-        ${td(fmt(e.lastShift))}${td(fmt(e.nextShift))}
+      const w = uniformData.weights;
+      const scoreTip = `Past 12 months: +${w.shift} per completed shift, +${w.recent} more if in the last 90 days, +${w.requested} per booking a centre requested them by name, +${w.favourite} per centre favourite, ${w.cancelled} per shift they cancelled`;
+      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('#')}${th('Educator')}${th('Score ⓘ', scoreTip)}${th('Shifts (12m)')}${th('Requested')}${th('Favourite at')}${th('Cancelled')}${th('Bambini')}${th('Next shift')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
+        ${td(e.rank, 'color:var(--text-muted)')}
+        ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(e.educatorUserId)}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a>${e.onUniformList ? ' <span title="On Liam\'s uniform list" style="font-size:11px">👕</span>' : ''}<div style="font-size:11.5px;color:var(--text-muted)">${escHtml([e.suburb, e.phone].filter(Boolean).join(' · '))}</div>`)}
+        ${td(`<strong>${e.score}</strong>`)}
+        ${td(`${e.completed}${e.recent ? ` <span style="font-size:11px;color:var(--text-muted)">(${e.recent} recent)</span>` : ''}`)}
+        ${td(e.requested || '—')}${td(e.favourites ? e.favourites + ' centre' + (e.favourites > 1 ? 's' : '') : '—')}
+        ${td(e.cancelled || '—', e.cancelled ? 'color:#c0392b' : '')}
+        ${td(e.bambiniShifts ? `${e.bambiniShifts} <span style="font-size:11px;color:var(--text-muted)">${escHtml(e.bambiniCentres.join(', '))}</span>` : '—')}
+        ${td(fmt(e.nextShift))}
         ${td(`<input type="checkbox" ${e.hasShirt ? 'checked' : ''} onchange="saveUniform('${e.educatorUserId}', {hasShirt: this.checked})" style="width:18px;height:18px">`)}
         ${td(`<select class="form-control" style="padding:4px 6px;min-width:70px" onchange="saveUniform('${e.educatorUserId}', {shirtSize: this.value})"><option value="">—</option>${uniformData.sizes.map(z => `<option ${e.shirtSize === z ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
         ${td(`<input type="checkbox" ${e.hasHat ? 'checked' : ''} onchange="saveUniform('${e.educatorUserId}', {hasHat: this.checked})" style="width:18px;height:18px">`)}
