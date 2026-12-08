@@ -223,4 +223,95 @@ async function history(limit = 60) {
   return r.rows;
 }
 
-module.exports = { latest, runDailyReport, reportText, history, _get: get };
+
+// ── Who got it: the people behind a number on the Journeys page ─────────────
+// Read-only. Lists Customer.io messages for one metric (sent / opened /
+// clicked / bounced / unsubscribed) in a Melbourne-day window, for one email,
+// one journey, or every running journey, and names each recipient from RT
+// clients (Customer.io id = RT person id, or the client email) or HeartBeat leads.
+const PEOPLE_METRICS = {
+  sent: { filter: 'sent', ts: 'sent', label: 'Sent' },
+  delivered: { filter: 'delivered', ts: 'delivered', label: 'Delivered' },
+  opened: { filter: 'opened', ts: 'human_opened', label: 'Opened' },
+  clicked: { filter: 'clicked', ts: 'human_clicked', label: 'Clicked' },
+  bounced: { filter: 'bounced', ts: 'bounced', label: 'Bounced' },
+  unsubscribed: { filter: 'unsubscribed', ts: 'unsubscribed', label: 'Unsubscribed' },
+};
+function windowRange(w) {
+  const now = Math.floor(Date.now() / 1000);
+  if (w === 'today') return [melbMidnightUnix(0), now + 60];
+  if (w === 'yesterday') return [melbMidnightUnix(1), melbMidnightUnix(0)];
+  if (w === 'd30') return [melbMidnightUnix(29), now + 60];
+  return [melbMidnightUnix(6), now + 60];
+}
+async function campaignMessages(cid, filter, from) {
+  const out = [];
+  let start;
+  const stopBefore = from - 45 * 86400; // opens/clicks can land weeks after the send
+  for (let i = 0; i < 15; i++) {
+    const r = await get(`/v1/campaigns/${cid}/messages`, { metric: filter, limit: 1000, start });
+    const msgs = r.messages || [];
+    out.push(...msgs);
+    if (!r.next || !msgs.length || Math.min(...msgs.map(m => m.created || 0)) < stopBefore) break;
+    start = r.next;
+  }
+  return out;
+}
+async function nameLookup() {
+  const byId = new Map(), byEmail = new Map();
+  try {
+    const { centres, rawClients } = await require('../routes/centres').getCentresAndBookings();
+    const cByClient = new Map((centres || []).map(c => [String(c.rtClientId), c]));
+    for (const cl of rawClients || []) {
+      const c = cByClient.get(String(cl.clientId));
+      const v = { kind: 'Centre', name: c?.name || cl.name || cl.clientName || null, state: c?.state || null, centreKey: c?.centreKey || null };
+      if (cl.primaryUserId) byId.set(String(cl.primaryUserId), v);
+      if (cl.email) byEmail.set(String(cl.email).toLowerCase(), v);
+    }
+  } catch (_) { /* RT down: fall back to leads + email only */ }
+  try {
+    const r = await getDb().execute({ sql: `SELECT id, centre_name, state, lower(contact_email) AS email FROM leads WHERE contact_email IS NOT NULL ORDER BY created_at`, args: [] });
+    for (const l of r.rows) if (l.email && !byEmail.has(l.email)) byEmail.set(l.email, { kind: 'Lead', name: l.centre_name, state: l.state || null, leadId: l.id });
+  } catch (_) { /* leads table unavailable */ }
+  return { byId, byEmail };
+}
+const peopleCache = new Map();
+async function people({ metric = 'sent', w = 'd7', segment = '', campaign = '', action = '' } = {}) {
+  const M = PEOPLE_METRICS[metric];
+  if (!M) throw Object.assign(new Error('Unknown metric'), { status: 400 });
+  const ck = JSON.stringify([metric, w, segment, campaign, action]);
+  const hit = peopleCache.get(ck);
+  if (hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.data;
+  const d = await latest();
+  let js = d.journeys.filter(j => !segment || j.segment === segment);
+  if (campaign) js = js.filter(j => j.id === String(campaign));
+  const [from, to] = windowRange(w);
+  const lookup = await nameLookup();
+  const rows = [];
+  const errors = [];
+  for (const j of js) {
+    let msgs;
+    try { msgs = await campaignMessages(j.id, M.filter, from); } catch (e) { errors.push({ name: j.short, error: e.message }); continue; }
+    const emailName = Object.fromEntries((j.emails || []).map(e => [String(e.id), e.name]));
+    for (const m of msgs) {
+      if (action && String(m.action_id) !== String(action)) continue;
+      const t = m.metrics?.[M.ts];
+      if (!t || t < from || t >= to) continue;
+      const email = String(m.customer_identifiers?.email || m.recipient || '').toLowerCase();
+      const cid = String(m.customer_identifiers?.id || m.customer_id || '');
+      const who = lookup.byId.get(cid) || lookup.byEmail.get(email) || { kind: '', name: null, state: null };
+      rows.push({
+        at: t, name: who.name, kind: who.kind, state: who.state, centreKey: who.centreKey || null, leadId: who.leadId || null,
+        email, cioId: cid, journey: j.short, segment: j.segment, emailName: emailName[String(m.action_id)] || m.subject || '', subject: m.subject || '',
+        opened: !!m.metrics?.human_opened, clicked: !!m.metrics?.human_clicked,
+        bounced: !!m.metrics?.bounced, unsubscribed: !!m.metrics?.unsubscribed, failure: m.failure_message || null,
+      });
+    }
+  }
+  rows.sort((a, b) => b.at - a.at);
+  const data = { metric, label: M.label, window: w, from, to, count: rows.length, people: new Set(rows.map(r => r.email || r.cioId)).size, rows, errors };
+  peopleCache.set(ck, { at: Date.now(), data });
+  return data;
+}
+
+module.exports = { latest, runDailyReport, reportText, history, people, _get: get };

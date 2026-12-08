@@ -278,6 +278,12 @@ app.get('/api/cio-journeys/history', async (req, res) => {
   try { res.json(await require('./services/cioJourneyReportService').history()); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
+app.get('/api/cio-journeys/people', async (req, res) => {
+  if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
+  const q = k => String(req.query[k] || '').slice(0, 20);
+  try { res.json(await require('./services/cioJourneyReportService').people({ metric: q('metric'), w: q('w'), segment: q('segment'), campaign: q('campaign'), action: q('action') })); }
+  catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
 app.post('/api/cio-journeys/report/test', async (req, res) => {
   if (!req.user || req.user.role !== 'super_admin') return res.status(404).json({ error: 'Not found' });
   try { res.json(await require('./services/cioJourneyReportService').runDailyReport({ force: true, to: [req.user.email] })); }

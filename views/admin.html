@@ -1293,7 +1293,6 @@
         <div class="admin-header">
           <div>
             <div class="admin-page-title">Uniforms</div>
-            <div class="admin-page-sub">Educators ranked by performance (hover Score for how it's worked out). Bambini shows educators on Bambini shifts plus everyone on Liam's uniform list; All educators shows the top 300. Tick who already has a RawTalent shirt and hat. Changes save as you make them.</div>
           </div>
           <div id="uniformStamp" style="font-size:12px;color:var(--text-muted)"></div>
         </div>
@@ -1306,7 +1305,7 @@
             <div id="uniformFilters" style="display:flex;gap:8px;flex-wrap:wrap"></div>
             <input id="uniformSearch" class="form-control" placeholder="Search name or centre" style="max-width:240px;margin-left:auto" oninput="renderUniforms()">
           </div>
-          <div class="admin-table-card" style="padding:12px 16px;margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+          <div class="admin-table-card" style="padding:12px 16px;margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;overflow:visible;position:relative;z-index:5">
             <div><div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">State</div><div id="uniStatePills" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
             <div style="min-width:260px;flex:1"><label for="uniCentreSelect" style="font-size:12px;color:var(--text-muted)">Centre</label>
               <select id="uniCentreSelect" class="form-control" onchange="uniPickCentre(this.value)"><option value="">Loading centres…</option></select></div>
@@ -12023,7 +12022,7 @@
       return 2 * R * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLng / 2) ** 2));
     }
     function uniLocFilter(list) {
-      document.getElementById('uniStatePills').innerHTML = UNI_STATES.map(([k, l]) => `<button class="qa-btn" style="${uniState === k ? 'background:var(--navy);color:#fff' : ''}" onclick="uniSetState('${k}')">${l}</button>`).join('');
+      document.getElementById('uniStatePills').innerHTML = UNI_STATES.map(([k, l]) => `<button type="button" class="uf-chip${uniState === k ? ' active' : ''}" onclick="uniSetState('${k}')">${l}</button>`).join('');
       document.getElementById('uniClearCentre').style.display = uniCentre != null ? '' : 'none';
       if (!uniMap) return list;
       const loc = e => uniMap.byId.get(e.educatorUserId);
