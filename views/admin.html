@@ -176,6 +176,16 @@
     }
     .leads-closed-tab:hover { color: var(--navy); }
     .leads-closed-tab.active { color: var(--orange); border-bottom-color: var(--orange); }
+    .uf-chip {
+      display: inline-flex; align-items: center; gap: 6px; font-family: inherit;
+      border: 1px solid var(--gray-200); background: #fff; color: var(--text);
+      border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+    .uf-chip:hover { border-color: var(--navy); }
+    .uf-chip .uf-count { background: var(--gray-100); color: var(--text-muted); border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 700; }
+    .uf-chip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .uf-chip.active .uf-count { background: rgba(255,255,255,.18); color: #fff; }
 
     /* Org chart — free-form canvas. Every person is an absolutely-positioned
        box the admin can drag anywhere; position is saved per-person
@@ -1291,6 +1301,7 @@
         <div id="uniformError" style="display:none;padding:12px 16px;border-radius:8px;background:#fee2e2;color:#b91c1c;font-size:13px;margin-bottom:16px"></div>
         <div id="uniformBody" style="display:none">
           <div id="uniformStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:20px"></div>
+          <div class="leads-closed-tabs" id="uniformScopeTabs"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
             <div id="uniformFilters" style="display:flex;gap:8px;flex-wrap:wrap"></div>
             <input id="uniformSearch" class="form-control" placeholder="Search name or centre" style="max-width:240px;margin-left:auto" oninput="renderUniforms()">
@@ -11974,10 +11985,11 @@
         card('Has shirt', all.filter(e => e.hasShirt).length, 'ticked', '#15803d') +
         card('Need a shirt', n('noShirt'), 'not ticked yet', '#c0392b') +
         card('Need a hat', n('noHat'), 'not ticked yet', '#c0392b');
-      const scopeBtn = (k, l) => `<button class="qa-btn" style="${uniformScope === k ? 'background:var(--navy);color:#fff' : ''}" onclick="setUniformScope('${k}')">${l}</button>`;
+      const scopeBtn = (k, l) => `<button type="button" class="leads-closed-tab${uniformScope === k ? ' active' : ''}" onclick="setUniformScope('${k}')">${l}</button>`;
       const chips = [['all', 'All'], ['list', 'Uniform list'], ['upcoming', 'Has upcoming shifts'], ['noShirt', 'Needs shirt'], ['noHat', 'Needs hat'], ['complete', 'Shirt + hat']];
-      document.getElementById('uniformFilters').innerHTML = scopeBtn('bambini', 'Bambini') + scopeBtn('all', 'All educators') + '<span style="width:12px"></span>' +
-        chips.map(([k, l]) => `<button class="qa-btn" style="${uniformFilter === k ? 'background:#e0e7ff' : ''}" onclick="setUniformFilter('${k}')">${l} (${n(k)})</button>`).join('');
+      document.getElementById('uniformScopeTabs').innerHTML = scopeBtn('bambini', 'Bambini') + scopeBtn('all', 'All educators');
+      document.getElementById('uniformFilters').innerHTML =
+        chips.map(([k, l]) => `<button type="button" class="uf-chip${uniformFilter === k ? ' active' : ''}" onclick="setUniformFilter('${k}')">${l} <span class="uf-count">${n(k)}</span></button>`).join('');
       const q = (document.getElementById('uniformSearch').value || '').toLowerCase().trim();
       const rows = all.filter(tests[uniformFilter]).filter(e => !q || (e.name + ' ' + (e.suburb || '') + ' ' + e.bambiniCentres.join(' ')).toLowerCase().includes(q));
       const fmt = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : '—';
