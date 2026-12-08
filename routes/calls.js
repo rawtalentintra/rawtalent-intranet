@@ -36,6 +36,17 @@ const MELBOURNE_TZ = 'Australia/Melbourne';
 // actions, unchanged.
 router.use(requireRole('admin', 'super_admin', 'qa_view', 'workforce_partner'));
 
+// Call Quality (Dashboard, Rubrics, Evaluator, evaluations, reports) is
+// limited to Joy (super_admin), Sophia and Liam for now (Joy, 8 Dec 2026).
+// /local stays open to the roles above: Webex call notes on other pages
+// play recordings and read summaries through it.
+const CALL_QUALITY_EMAILS = new Set(['sophia@rawtalent.com.au', 'liam@rawtalent.com.au']);
+router.use((req, res, next) => {
+  if (req.path === '/local' || req.path.startsWith('/local/')) return next();
+  if (req.user?.role === 'super_admin' || CALL_QUALITY_EMAILS.has(String(req.user?.email || '').toLowerCase())) return next();
+  return res.status(403).json({ error: 'Call Quality is limited to Joy, Sophia and Liam for now' });
+});
+
 // Grading notes should read naturally ("Gelliane handled this well") rather
 // than using a rep's full name or a Dubber extension number tacked on
 // (rep_name often looks like "Gelliane 299").
