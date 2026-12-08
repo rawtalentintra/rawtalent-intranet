@@ -12137,7 +12137,7 @@
     function renderUniforms() {
       const all = uniLocFilter(uniformData.educators);
       const tests = {
-        all: () => true, list: e => e.onUniformList, upcoming: e => e.upcoming > 0,
+        all: () => true, fav: e => e.favourites > 0, list: e => e.onUniformList, upcoming: e => e.upcoming > 0,
         noShirt: e => !e.hasShirt, noHat: e => !e.hasHat, complete: e => e.hasShirt && e.hasHat
       };
       const n = k => all.filter(tests[k]).length;
@@ -12149,7 +12149,7 @@
         card('Need a shirt', n('noShirt'), 'not ticked yet', '#c0392b') +
         card('Need a hat', n('noHat'), 'not ticked yet', '#c0392b');
       const scopeBtn = (k, l) => `<button type="button" class="leads-closed-tab${uniformScope === k ? ' active' : ''}" onclick="setUniformScope('${k}')">${l}</button>`;
-      const chips = [['all', 'All'], ['list', 'Uniform list'], ['upcoming', 'Has upcoming shifts'], ['noShirt', 'Needs shirt'], ['noHat', 'Needs hat'], ['complete', 'Shirt + hat']];
+      const chips = [['all', 'All'], ['fav', '★ Favourites'], ['list', 'Uniform list'], ['upcoming', 'Has upcoming shifts'], ['noShirt', 'Needs shirt'], ['noHat', 'Needs hat'], ['complete', 'Shirt + hat']];
       document.getElementById('uniformScopeTabs').innerHTML = scopeBtn('bambini', 'Bambini') + scopeBtn('all', 'All educators');
       document.getElementById('uniformFilters').innerHTML =
         chips.map(([k, l]) => `<button type="button" class="uf-chip${uniformFilter === k ? ' active' : ''}" onclick="setUniformFilter('${k}')">${l} <span class="uf-count">${n(k)}</span></button>`).join('');
@@ -12160,12 +12160,11 @@
       const td = (h, st = '') => `<td style="padding:8px 10px;font-size:13px;vertical-align:middle;${st}">${h}</td>`;
       const w = uniformData.weights;
       const scoreTip = `Past 12 months: +${w.shift} per completed shift, +${w.recent} more if in the last 90 days, +${w.requested} per booking a centre requested them by name, +${w.favourite} per centre favourite, ${w.cancelled} per shift they cancelled`;
-      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('#')}${th('Educator')}${th('Score ⓘ', scoreTip)}${th('Shifts (12m)')}${th('Requested')}${th('Favourite at')}${th('Cancelled')}${th('Bambini')}${uniCentres.size ? th(uniCentres.size > 1 ? 'Nearest centre' : 'Distance') : ''}${th('Next shift')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
+      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('#')}${th('Educator')}${th('Shifts (past year)')}${th('Requested by name')}${th('Cancelled')}${th('Bambini')}${uniCentres.size ? th(uniCentres.size > 1 ? 'Nearest centre' : 'Distance') : ''}${th('Next shift')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
         ${td(e.rank, 'color:var(--text-muted)')}
-        ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(e.educatorUserId)}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a>${e.onUniformList ? ' <span title="On Liam\'s uniform list" style="font-size:11px">👕</span>' : ''}<div style="font-size:11.5px;color:var(--text-muted)">${escHtml([e.suburb, e.phone].filter(Boolean).join(' · '))}</div>`)}
-        ${td(`<strong>${e.score}</strong>`)}
+        ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(e.educatorUserId)}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a>${e.favourites ? ` <span title="Favourite at ${e.favourites} centre${e.favourites > 1 ? 's' : ''}" style="color:#f59e0b">★</span>` : ''}${e.onUniformList ? ' <span title="On Liam\'s uniform list" style="font-size:11px">👕</span>' : ''}<div style="font-size:11.5px;color:var(--text-muted)">${escHtml([e.suburb, e.phone].filter(Boolean).join(' · '))}</div>`)}
         ${td(`${e.completed}${e.recent ? ` <span style="font-size:11px;color:var(--text-muted)">(${e.recent} recent)</span>` : ''}`)}
-        ${td(e.requested || '—')}${td(e.favourites ? e.favourites + ' centre' + (e.favourites > 1 ? 's' : '') : '—')}
+        ${td(e.requested || '—')}
         ${td(e.cancelled || '—', e.cancelled ? 'color:#c0392b' : '')}
         ${td(e.bambiniShifts ? `${e.bambiniShifts} <span style="font-size:11px;color:var(--text-muted)">${escHtml(e.bambiniCentres.join(', '))}</span>` : '—')}
         ${uniCentres.size ? td(e.distanceKm != null ? e.distanceKm.toFixed(1) + ' km' : '—') : ''}
