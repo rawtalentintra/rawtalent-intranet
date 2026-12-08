@@ -5728,7 +5728,6 @@
     }
 
     function applyRoleVisibility() {
-      { const cq = document.getElementById('navCallQualitySection'); if (cq) cq.style.display = canSeeCallQuality() ? '' : 'none'; }
       // Marks the sidebar so mobile CSS can give its (7, not 60+) items
       // bigger, easier-to-tap rows — see style.css's own comment on
       // .admin-sidebar.wfp-restricted-view .admin-nav-item. The full
@@ -5834,6 +5833,7 @@
         const leadsSub = document.getElementById('leadsPageSub');
         if (leadsSub) leadsSub.textContent = 'Click a row to view details, fill in the contact you spoke to, and add your own visit notes.';
       }
+      { const cq = document.getElementById('navCallQualitySection'); if (cq) cq.style.display = canSeeCallQuality() ? '' : 'none'; }
     }
 
     // ── Notifications (birthday / work-anniversary reminders + greetings) ──
