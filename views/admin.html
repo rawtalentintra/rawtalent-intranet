@@ -12165,7 +12165,7 @@
         ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(e.educatorUserId)}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a>${e.onUniformList ? ' <span title="On Liam\'s uniform list" style="font-size:11px">👕</span>' : ''}<div style="font-size:11.5px;color:var(--text-muted)">${escHtml([e.suburb, e.phone].filter(Boolean).join(' · '))}</div>`)}
         ${td(`${e.completed}${e.recent ? ` <span style="font-size:11px;color:var(--text-muted)">(${e.recent} recent)</span>` : ''}`)}
         ${td(e.cancelled || '—', e.cancelled ? 'color:#c0392b' : '')}
-        ${td(e.banned && e.banned.length ? `<details><summary style="cursor:pointer;color:#c0392b;font-weight:600">${e.banned.length} centre${e.banned.length > 1 ? 's' : ''}</summary><ul style="margin:6px 0 0 16px;padding:0;font-size:12px">${e.banned.map(x => `<li title="${escHtml([x.reason, x.date ? 'Banned ' + dmy(x.date) : ''].filter(Boolean).join(' · '))}">${escHtml(x.centre)}</li>`).join('')}</ul></details>` : '—')}
+        ${td(e.banned && e.banned.length ? `<button type="button" onclick="showUniBanned('${e.educatorUserId}')" style="border:0;background:#fee2e2;color:#b91c1c;font-weight:700;border-radius:999px;padding:3px 11px;cursor:pointer;font-size:13px">${e.banned.length}</button>` : '—')}
         ${td(e.bambiniShifts ? `${e.bambiniShifts} <span style="font-size:11px;color:var(--text-muted)">${escHtml(e.bambiniCentres.join(', '))}</span>` : '—')}
         ${uniCentres.size ? td(e.distanceKm != null ? e.distanceKm.toFixed(1) + ' km' : '—') : ''}
         ${td(dmy(e.lastShift))}${td(dmy(e.nextShift))}
@@ -12175,6 +12175,23 @@
         ${td(`<input class="form-control" style="padding:4px 8px;min-width:160px" value="${escHtml(e.notes || '')}" placeholder="e.g. posted 8 Dec" onchange="saveUniform('${e.educatorUserId}', {notes: this.value})">`)}
       </tr>`).join('')}</tbody></table>` : '<div style="padding:20px;color:var(--text-muted);font-size:13px">No educators match.</div>';
     }
+    function showUniBanned(id) {
+      const e = uniformData.educators.find(x => x.educatorUserId === id); if (!e) return;
+      const dmy = d => d ? d.slice(8, 10) + '-' + d.slice(5, 7) + '-' + d.slice(0, 4) : '';
+      document.getElementById('uniBannedModal')?.remove();
+      const m = document.createElement('div');
+      m.id = 'uniBannedModal'; m.className = 'modal-overlay';
+      m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:2000';
+      m.onclick = ev => { if (ev.target === m) m.remove(); };
+      m.innerHTML = `<div style="background:#fff;border-radius:12px;padding:20px 24px;max-width:480px;width:92%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-weight:700;font-size:16px;color:var(--navy)">${escHtml(e.name)}: banned at ${e.banned.length}</div>
+        <button type="button" onclick="document.getElementById('uniBannedModal').remove()" style="border:0;background:none;font-size:20px;cursor:pointer;color:var(--text-muted)">×</button></div>
+        <ul style="margin:0 0 0 18px;padding:0;font-size:14px;line-height:1.7">${e.banned.map(x => `<li>${escHtml(x.centre)}${x.date || x.reason ? `<span style="color:var(--text-muted);font-size:12px"> · ${escHtml([x.date ? 'banned ' + dmy(x.date) : '', x.reason].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('')}</ul>
+      </div>`;
+      document.body.appendChild(m);
+    }
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') document.getElementById('uniBannedModal')?.remove(); });
+
     async function saveUniform(id, patch) {
       try {
         const res = await fetch('/api/uniforms/' + encodeURIComponent(id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
