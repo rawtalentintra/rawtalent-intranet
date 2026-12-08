@@ -10,6 +10,8 @@ Shared checklist for app and CLI sessions. Update in place: tick items, add new 
 - [x] Email metrics in HeartBeat (already built 1 Dec: Desktop > Email Journeys, super_admin only)
 - [ ] Smart Routing map
 - [ ] Staffing summary times
+- [x] Uniforms tracker (Liam, 8 Dec): Admin > Onboarding > Uniforms, Bambini educators + shirt/size/hat checklist
+- [ ] Centre to educator chat per booking (Liam): needs decision, see 8 Dec chat
 
 ## Waiting on Joy
 - [ ] Send Yuvraj the RT real-time webhook request (draft written)
