@@ -427,12 +427,12 @@ async function buildAudit({ fresh = false } = {}) {
     const nowFailed = failedState(m);
     if (nowFailed) {
       repliesFailedNow++;
-      errors.push({ status: 'Needs fixing', ts: m.created, what: 'Reply did not reach HeartBeat', who: who.get(String(m.customer_id)) || 'Unknown sender', staff: '',
+      errors.push({ status: 'Needs fixing', ts: m.created, what: 'Reply did not reach HeartBeat', who: who.get(String(m.customer_id)) || 'A number not in RT', staff: '',
         detail: m.failure_message || 'Customer.io could not hand the reply to HeartBeat.', todo: `Ask Claude to "fix and resend the failed SMS replies", or retry it in Customer.io automation #${REPLY_CAMPAIGN}.` });
     } else if (everFailed) {
       repliesFixed++;
       const at = +k.sent || +k.manual_retry;
-      errors.push({ status: 'Fixed', ts: m.created, what: 'Reply was late reaching HeartBeat', who: who.get(String(m.customer_id)) || 'Unknown sender', staff: '',
+      errors.push({ status: 'Fixed', ts: m.created, what: 'Reply was late reaching HeartBeat', who: who.get(String(m.customer_id)) || 'A number not in RT', staff: '',
         detail: `Failed at first${at ? `, resent ${fmtWhen(at)}` : ''}. It is in the inbox with the time the educator actually sent it.`, todo: 'Nothing to do.' });
     }
   }
