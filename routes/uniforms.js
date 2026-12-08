@@ -48,9 +48,16 @@ router.get('/', async (req, res) => {
       const d = String(b.bookingDate || '').slice(0, 10);
       if (!d || d < yearFrom) continue;
       if (b.requestedCandidateId && [2, 3, 5].includes(b.statusId) && String(b.requestedCandidateId) === String(b.assignedUserId)) get(String(b.assignedUserId), b.assignedCandidateName).requested++;
+      if (b.statusId === 6) {
+        // RT clears assignedUserId on cancel; the educator is the last one assigned in the booking history.
+        if (d < today && cancelReasons.classify(b).group === 'educator') {
+          const h = [...(Array.isArray(b.history) ? b.history : [])].reverse().find(x => Number(x.assignedUserId) > 0);
+          if (h) get(String(h.assignedUserId), h.assignedUserName).cancelled++;
+        }
+        continue;
+      }
       if (!b.assignedUserId) continue;
       const id = String(b.assignedUserId);
-      if (b.statusId === 6) { if (cancelReasons.classify(b).group === 'educator') get(id, b.assignedCandidateName).cancelled++; continue; }
       if (!FILLED.has(b.statusId)) continue;
       const e = get(id, b.assignedCandidateName);
       const bam = CLIENT_RE.test(centreName(b));
