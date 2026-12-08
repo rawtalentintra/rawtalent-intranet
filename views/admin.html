@@ -12143,7 +12143,7 @@
       const n = k => all.filter(tests[k]).length;
       const card = (label, value, sub, color) => `<div class="admin-table-card" style="padding:18px 20px"><div style="font-size:30px;font-weight:800;line-height:1.1;color:${value ? (color || 'var(--navy)') : '#9ca3af'}">${value}</div><div style="font-size:13px;font-weight:700;color:var(--navy);margin-top:6px">${label}</div><div style="font-size:12px;color:var(--text-muted);margin-top:2px">${sub}</div></div>`;
       document.getElementById('uniformStats').innerHTML =
-        card(uniformScope === 'all' ? 'Top educators' : 'Bambini educators', all.length, uniformScope === 'all' ? 'top 300 by score + uniform list' : 'Bambini shifts + uniform list') +
+        card(uniformScope === 'all' ? 'Top educators' : 'Bambini educators', all.length, uniformScope === 'all' ? 'top 300 performers + uniform list' : 'Bambini shifts + uniform list') +
         card('On uniform list', n('list'), "Liam's list") +
         card('Has shirt', all.filter(e => e.hasShirt).length, 'ticked', '#15803d') +
         card('Need a shirt', n('noShirt'), 'not ticked yet', '#c0392b') +
