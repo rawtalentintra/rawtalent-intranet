@@ -11,7 +11,8 @@ Shared checklist for app and CLI sessions. Update in place: tick items, add new 
 - [ ] Smart Routing map
 - [ ] Staffing summary times
 - [x] Uniforms tracker (Liam, 8 Dec): Admin > Onboarding > Uniforms, Bambini educators + shirt/size/hat checklist
-- [ ] Centre to educator chat per booking (Liam): needs decision, see 8 Dec chat
+- [x] Call Quality locked to Joy, Sophia, Liam (8 Dec)
+- [ ] Centre to educator chat per booking (Liam): belongs in RT; Yuvraj message drafted for Joy to send
 
 ## Waiting on Joy
 - [ ] Send Yuvraj the RT real-time webhook request (draft written)
