@@ -258,10 +258,11 @@ async function campaignMessages(cid, filter, from) {
   return out;
 }
 async function nameLookup() {
-  const byId = new Map(), byEmail = new Map();
+  const byId = new Map(), byEmail = new Map(), byLocation = new Map();
   try {
     const { centres, rawClients } = await require('../routes/centres').getCentresAndBookings();
     const cByClient = new Map((centres || []).map(c => [String(c.rtClientId), c]));
+    for (const c of centres || []) if (c.rtLocationId) byLocation.set(String(c.rtLocationId), c);
     for (const cl of rawClients || []) {
       const c = cByClient.get(String(cl.clientId));
       const v = { kind: 'Centre', name: c?.name || cl.name || cl.clientName || null, state: c?.state || null, centreKey: c?.centreKey || null };
@@ -273,7 +274,18 @@ async function nameLookup() {
     const r = await getDb().execute({ sql: `SELECT id, centre_name, state, lower(contact_email) AS email FROM leads WHERE contact_email IS NOT NULL ORDER BY created_at`, args: [] });
     for (const l of r.rows) if (l.email && !byEmail.has(l.email)) byEmail.set(l.email, { kind: 'Lead', name: l.centre_name, state: l.state || null, leadId: l.id });
   } catch (_) { /* leads table unavailable */ }
-  return { byId, byEmail };
+  return { byId, byEmail, byLocation };
+}
+// Customer.io's own profile (centre_name, location_state, primary_centre_id),
+// for site-level contacts RT's client list doesn't name. Cached 6h per person.
+const attrCache = new Map();
+async function cioProfile(cid) {
+  const hit = attrCache.get(cid);
+  if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.v;
+  let v = null;
+  try { v = (await get(`/v1/customers/${encodeURIComponent(cid)}/attributes`, { id_type: 'id' })).customer?.attributes || null; } catch (_) { v = null; }
+  attrCache.set(cid, { at: Date.now(), v });
+  return v;
 }
 const peopleCache = new Map();
 async function people({ metric = 'sent', w = 'd7', segment = '', campaign = '', action = '' } = {}) {
@@ -307,6 +319,17 @@ async function people({ metric = 'sent', w = 'd7', segment = '', campaign = '', 
         bounced: !!m.metrics?.bounced, unsubscribed: !!m.metrics?.unsubscribed, failure: m.failure_message || null,
       });
     }
+  }
+  // Name anyone still unnamed (or matched only as a lead) from their Customer.io profile.
+  const need = [...new Set(rows.filter(r => r.cioId && r.kind !== 'Centre').map(r => r.cioId))];
+  for (let i = 0; i < need.length; i += 6) await Promise.all(need.slice(i, i + 6).map(cioProfile));
+  for (const r of rows) {
+    if (r.kind === 'Centre' || !r.cioId) continue;
+    const a = attrCache.get(r.cioId)?.v;
+    if (!a) continue;
+    const c = a.primary_centre_id ? lookup.byLocation.get(String(a.primary_centre_id)) : null;
+    if (c) Object.assign(r, { kind: 'Centre', name: c.name, state: c.state || a.location_state || null, centreKey: c.centreKey });
+    else if (!r.name && (a.centre_name || a.company_name)) Object.assign(r, { kind: r.kind || 'Centre', name: a.centre_name || a.company_name, state: a.location_state || a.state || null });
   }
   rows.sort((a, b) => b.at - a.at);
   const data = { metric, label: M.label, window: w, from, to, count: rows.length, people: new Set(rows.map(r => r.email || r.cioId)).size, rows, errors };
