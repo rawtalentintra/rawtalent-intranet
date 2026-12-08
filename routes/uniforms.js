@@ -61,7 +61,7 @@ router.get('/', async (req, res) => {
     const keep = [...eds.values()].filter(e => scope === 'all' ? (e.completed > 0 || uniById.has(e.educatorUserId)) : (e.bambiniShifts > 0 || uniById.has(e.educatorUserId)));
     for (const id of uniById.keys()) if (!eds.has(id)) keep.push(get(id, ''));
     const ids = keep.map(e => e.educatorUserId);
-    const cand = ids.length ? (await db.execute({ sql: `SELECT user_id::text AS user_id, first_name, last_name, contact_no, email, suburb FROM rt_candidates_cache WHERE user_id::text = ANY(?)`, args: [ids] })).rows : [];
+    const cand = ids.length ? (await db.execute({ sql: `SELECT user_id::text AS user_id, first_name, last_name, contact_no, email, suburb, raw->'banHistory' AS bans FROM rt_candidates_cache WHERE user_id::text = ANY(?)`, args: [ids] })).rows : [];
     const candById = new Map(cand.map(r => [r.user_id, r]));
     let educators = keep.map(e => {
       const c = candById.get(e.educatorUserId) || {};
@@ -72,6 +72,9 @@ router.get('/', async (req, res) => {
         ...e, bambiniCentres: [...e.bambiniCentres].sort(), favourites, score,
         name: [c.first_name, c.last_name].filter(Boolean).join(' ').trim() || e.name || `RT ${e.educatorUserId}`,
         phone: c.contact_no || null, suburb: c.suburb || null,
+        banned: (Array.isArray(c.bans) ? c.bans : []).filter(x => x && x.isCurrentlyBanned).map(x => ({
+          centre: String(x.locationName || x.clientName || '').trim(), reason: x.banMessage && x.banMessage !== 'N/A' ? x.banMessage : null,
+          date: x.createdDate ? String(x.createdDate).slice(0, 10) : null })),
         hasShirt: !!u.has_shirt, hasHat: !!u.has_hat, shirtSize: u.shirt_size || null, notes: u.notes || null, onUniformList: uniById.has(e.educatorUserId)
       };
     }).sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
