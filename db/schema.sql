@@ -3444,3 +3444,16 @@ ALTER TABLE sms_reply_alerts ENABLE ROW LEVEL SECURITY;
 CREATE TABLE IF NOT EXISTS sms_report_runs (day DATE PRIMARY KEY, sent_at TIMESTAMPTZ DEFAULT now(), summary JSONB);
 ALTER TABLE sms_report_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sms_reply_alerts ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;
+
+-- Uniform tracker (Liam, 8 Dec 2026): which educators working Bambini shifts
+-- already have a RawTalent shirt and hat. Keyed by RT user id.
+CREATE TABLE IF NOT EXISTS educator_uniforms (
+  educator_user_id TEXT PRIMARY KEY,
+  has_shirt BOOLEAN NOT NULL DEFAULT false,
+  has_hat BOOLEAN NOT NULL DEFAULT false,
+  shirt_size TEXT,
+  notes TEXT,
+  updated_by CITEXT,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+ALTER TABLE educator_uniforms ENABLE ROW LEVEL SECURITY;

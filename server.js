@@ -238,6 +238,7 @@ app.use('/api/ideas', require('./routes/ideas'));
 app.use('/api/leads', require('./routes/leads'));
 app.use('/api/centres', require('./routes/centres'));
 app.use('/api/first-shift', require('./routes/firstShift'));
+app.use('/api/uniforms', require('./routes/uniforms'));
 // QR Code Educator Recruitment (Liam, 13 Oct 2026): public landing-page form + Operations view.
 app.use('/api/public/qr-referrals', require('./routes/qrReferrals').publicRouter);
 app.use('/api/first-booking-free', require('./routes/firstBookingFree'));
