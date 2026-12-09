@@ -12166,7 +12166,7 @@
         ${td(`${e.completed}${e.recent ? ` <span style="font-size:11px;color:var(--text-muted)">(${e.recent} recent)</span>` : ''}`)}
         ${td(e.cancelled || '—', e.cancelled ? 'color:#c0392b' : '')}
         ${td(e.banned && e.banned.length ? `<button type="button" onclick="showUniBanned('${e.educatorUserId}')" style="border:0;background:#fee2e2;color:#b91c1c;font-weight:700;border-radius:999px;padding:3px 11px;cursor:pointer;font-size:13px">${e.banned.length}</button>` : '—')}
-        ${td(e.bambiniShifts ? `${e.bambiniShifts} <span style="font-size:11px;color:var(--text-muted)">${escHtml(e.bambiniCentres.join(', '))}</span>` : '—')}
+        ${td(e.bambiniShifts ? `<span title="${escHtml(e.bambiniCentres.join(', '))}">${e.bambiniShifts}</span>` : '—')}
         ${uniCentres.size ? td(e.distanceKm != null ? e.distanceKm.toFixed(1) + ' km' : '—') : ''}
         ${td(dmy(e.lastShift))}${td(dmy(e.nextShift))}
         ${td(`<input type="checkbox" ${e.hasShirt ? 'checked' : ''} onchange="saveUniform('${e.educatorUserId}', {hasShirt: this.checked})" style="width:18px;height:18px">`)}
@@ -12180,7 +12180,7 @@
       const dmy = d => d ? d.slice(8, 10) + '-' + d.slice(5, 7) + '-' + d.slice(0, 4) : '';
       document.getElementById('uniBannedModal')?.remove();
       const m = document.createElement('div');
-      m.id = 'uniBannedModal'; m.className = 'modal-overlay';
+      m.id = 'uniBannedModal';
       m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:2000';
       m.onclick = ev => { if (ev.target === m) m.remove(); };
       m.innerHTML = `<div style="background:#fff;border-radius:12px;padding:20px 24px;max-width:480px;width:92%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
