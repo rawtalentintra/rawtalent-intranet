@@ -3457,3 +3457,16 @@ CREATE TABLE IF NOT EXISTS educator_uniforms (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 ALTER TABLE educator_uniforms ENABLE ROW LEVEL SECURITY;
+
+-- Sales Academy (Joy, 10 Dec 2026): interactive training for the new Sales
+-- Team in batches (Fundamentals, Booking, Onboarding, Sales). One row per
+-- person per lesson; best score kept.
+CREATE TABLE IF NOT EXISTS academy_progress (
+  user_email CITEXT NOT NULL,
+  lesson_id TEXT NOT NULL,
+  score INTEGER,
+  total INTEGER,
+  completed_at TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (user_email, lesson_id)
+);
+ALTER TABLE academy_progress ENABLE ROW LEVEL SECURITY;

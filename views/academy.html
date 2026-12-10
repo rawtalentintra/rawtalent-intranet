@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raw Talent Sales Academy</title>
+<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --navy:#2B338E; --navy2:#21275D; --cyan:#00BCE0; --blue:#005CAB; --tint:#F2F7FF; --tint2:#EBF7FD; --ink:#21275D; --muted:#5B6488; --line:#DDE3F3; --ok:#15803d; --okbg:#dcfce7; --bad:#b42318; --badbg:#fee4e2; --warn:#b45309; --warnbg:#fef3c7; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background-color: #F7F9FD; color: var(--ink); font-family: 'Avenir Next', Avenir, 'Segoe UI', Roboto, Arial, sans-serif; }
+  a { color: var(--blue); }
+  .top { position: sticky; top: 0; z-index: 20; contain: paint; transform-style: flat; background: var(--navy); color: #fff; display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 3px solid var(--cyan); }
+  .top .brand { font-weight: 800; font-size: 18px; letter-spacing: .2px; }
+  .top .brand span { color: var(--cyan); }
+  .top .sp { flex: 1; }
+  .top .who { font-size: 13px; opacity: .9; }
+  .top a.back { color: #fff; font-size: 13px; text-decoration: none; opacity: .85; }
+  .wrap { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 55px); }
+  .side { background: #fff; border-right: 1px solid var(--line); padding: 18px 14px; overflow-y: auto; }
+  .overall { background: var(--tint); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; }
+  .overall .lbl { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .bar { height: 8px; background: #E3E8F6; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--navy), var(--cyan)); border-radius: 99px; transition: width .4s; }
+  .batch { margin-bottom: 14px; }
+  .batch h4 { margin: 0 0 6px; font-size: 13px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
+  .batch h4 .num { width: 22px; height: 22px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .batch.locked h4 .num { background: #B8C0DA; }
+  .lesson { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; color: var(--ink); }
+  .lesson:hover { background: var(--tint); }
+  .lesson.active { background: var(--tint2); font-weight: 700; }
+  .lesson.locked { color: #A3AAC5; cursor: not-allowed; }
+  .lesson .st { width: 18px; text-align: center; font-size: 13px; }
+  .main { padding: 28px 36px 60px; max-width: 980px; }
+  .crumb { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .7px; font-weight: 700; }
+  h1 { font-size: 28px; margin: 6px 0 4px; color: var(--navy2); }
+  .sub { color: var(--muted); margin: 0 0 18px; font-size: 15px; }
+  .steps { display: flex; gap: 6px; margin: 0 0 22px; }
+  .steps i { flex: 1; height: 5px; border-radius: 99px; background: #E3E8F6; }
+  .steps i.done { background: var(--cyan); }
+  .steps i.cur { background: var(--navy); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px 26px; box-shadow: 0 1px 2px rgba(33,39,93,.04); }
+  .card h2 { margin: 0 0 12px; font-size: 21px; color: var(--navy2); }
+  .card p, .card li { font-size: 15.5px; line-height: 1.6; }
+  .blk { margin: 16px 0; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+  button { font: inherit; cursor: pointer; }
+  .btn { background: var(--navy); color: #fff; border: 0; border-radius: 999px; padding: 11px 22px; font-weight: 700; font-size: 15px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--navy); border: 2px solid var(--line); }
+  .btn.cyan { background: var(--cyan); color: var(--navy2); }
+  .hint { font-size: 13px; color: var(--muted); }
+  /* visuals */
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; }
+  .flow .st2 { flex: 1 1 130px; min-width: 120px; background: var(--tint); border: 1px solid var(--line); border-radius: 12px; padding: 12px; position: relative; margin: 6px 18px 6px 0; }
+  .flow .st2:not(:last-child)::after { content: '➜'; position: absolute; right: -17px; top: 50%; transform: translateY(-50%); color: var(--cyan); font-size: 16px; }
+  .flow .st2 b { display: block; font-size: 14px; color: var(--navy); }
+  .flow .st2 small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .flow .st2 .n { font-size: 11px; font-weight: 800; color: var(--cyan); letter-spacing: .5px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .col { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fff; border-top: 4px solid var(--navy); }
+  .col.c2 { border-top-color: var(--cyan); }
+  .col.c3 { border-top-color: var(--blue); }
+  .col h3 { margin: 0 0 8px; font-size: 16px; color: var(--navy); }
+  .col ul { margin: 0; padding-left: 18px; }
+  .col li { font-size: 14.5px; line-height: 1.5; }
+  .stats { display: flex; flex-wrap: wrap; gap: 12px; }
+  .stat { flex: 1 1 140px; background: var(--navy); color: #fff; border-radius: 14px; padding: 16px; }
+  .stat b { display: block; font-size: 26px; color: var(--cyan); }
+  .stat span { font-size: 13px; opacity: .92; }
+  .callout { border-radius: 12px; padding: 12px 16px; font-size: 15px; line-height: 1.55; display: flex; gap: 10px; }
+  .callout.tip { background: var(--tint2); border-left: 4px solid var(--cyan); }
+  .callout.rule { background: var(--warnbg); border-left: 4px solid #f59e0b; }
+  .callout.stop { background: var(--badbg); border-left: 4px solid var(--bad); }
+  .callout .ic { font-size: 18px; }
+  .flips { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .flip { min-height: 120px; border-radius: 14px; border: 1px solid var(--line); background: #fff; padding: 14px; cursor: pointer; display: flex; flex-direction: column; justify-content: center; transition: background .2s; }
+  .flip .f { font-weight: 700; color: var(--navy); font-size: 15.5px; }
+  .flip .b { display: none; font-size: 14px; line-height: 1.5; }
+  .flip .tap { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .flip.on { background: var(--navy); }
+  .flip.on .f, .flip.on .tap { display: none; }
+  .flip.on .b { display: block; color: #fff; }
+  .q { font-weight: 700; font-size: 16px; margin-bottom: 10px; }
+  .opts { display: grid; gap: 8px; }
+  .opt { text-align: left; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 11px 14px; font-size: 15px; color: var(--ink); }
+  .opt:hover:not(:disabled) { border-color: var(--cyan); }
+  .opt.right { border-color: var(--ok); background: var(--okbg); }
+  .opt.wrong { border-color: var(--bad); background: var(--badbg); }
+  .opt:disabled { cursor: default; }
+  .fb { margin-top: 10px; border-radius: 10px; padding: 10px 14px; font-size: 14.5px; line-height: 1.5; }
+  .fb.ok { background: var(--okbg); color: #14532d; }
+  .fb.no { background: var(--badbg); color: #7a271a; }
+  .scen { background: var(--navy2); color: #fff; border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+  .scen .who2 { font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: var(--cyan); font-weight: 800; }
+  .scen p { margin: 6px 0 0; font-size: 15.5px; line-height: 1.55; }
+  .order .it, .sortq .it { display: flex; align-items: center; gap: 10px; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 15px; }
+  .order .it .pos { width: 26px; height: 26px; border-radius: 50%; background: var(--tint); color: var(--navy); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+  .order .it .mv { margin-left: auto; display: flex; gap: 4px; }
+  .order .it .mv button { border: 1px solid var(--line); background: #fff; border-radius: 8px; width: 30px; height: 28px; color: var(--navy); }
+  .it.right { border-color: var(--ok); background: var(--okbg); }
+  .it.wrong { border-color: var(--bad); background: var(--badbg); }
+  .sortq .it { justify-content: space-between; flex-wrap: wrap; }
+  .sortq .bk { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sortq .bk button { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--navy); }
+  .sortq .bk button.sel { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .mock { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+  .mock .mh { background: var(--tint); padding: 10px 14px; font-weight: 700; color: var(--navy); font-size: 14px; display: flex; justify-content: space-between; }
+  .mock .mr { display: grid; grid-template-columns: 170px 1fr; border-top: 1px solid var(--line); font-size: 14px; }
+  .mock .mr div { padding: 8px 14px; }
+  .mock .mr div:first-child { color: var(--muted); background: #FBFCFF; }
+  .pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+  .script { background: #FBFCFF; border: 1px dashed #B9C3E6; border-radius: 12px; padding: 12px 16px; font-size: 15px; line-height: 1.6; }
+  .script .sp2 { font-weight: 800; color: var(--blue); }
+  .done-card { text-align: center; padding: 34px; }
+  .done-card .big { font-size: 46px; }
+  .done-card h2 { font-size: 24px; }
+  table.t { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.t th, table.t td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  table.t th { background: var(--tint); color: var(--navy); font-size: 12.5px; text-transform: uppercase; letter-spacing: .5px; }
+  .home h1 { font-size: 30px; }
+  .bcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 18px; }
+  .bcard { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; cursor: pointer; position: relative; }
+  .bcard .ico { font-size: 30px; }
+  .bcard h3 { margin: 8px 0 4px; color: var(--navy); font-size: 17px; }
+  .bcard p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+  .bcard.locked { opacity: .55; cursor: not-allowed; }
+  .bcard .bar { margin-top: 12px; }
+  .tag { position: absolute; top: 14px; right: 14px; font-size: 11px; font-weight: 800; color: var(--cyan); }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } .side { border-right: 0; border-bottom: 1px solid var(--line); } .main { padding: 18px; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">Raw Talent <span>Sales Academy</span></div>
+  <div class="sp"></div>
+  <div class="who" id="who"></div>
+  <a class="back" href="/">← HeartBeat</a>
+</div>
+<div class="wrap">
+  <aside class="side" id="side"></aside>
+  <main class="main" id="main"></main>
+</div>
+<script>
+let ACADEMY;
+let progress = {}; let isAdmin = false;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const allLessons = () => ACADEMY.batches.flatMap(b => b.lessons.map(l => ({ ...l, batch: b })));
+const isDone = id => !!progress[id];
+function batchDone(b) { return b.lessons.every(l => isDone(l.id)); }
+function batchUnlocked(i) { return isAdmin || i === 0 || ACADEMY.batches.slice(0, i).every(batchDone); }
+function lessonUnlocked(b, li) { const bi = ACADEMY.batches.indexOf(b); if (!batchUnlocked(bi)) return false; return isAdmin || li === 0 || isDone(b.lessons[li - 1].id); }
+
+async function init() {
+  ACADEMY = window.ACADEMY_CONTENT;
+  try {
+    const [p, me] = await Promise.all([fetch('/api/academy/progress').then(r => r.json()), fetch('/auth/me').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    (p.progress || []).forEach(r => progress[r.lesson_id] = r);
+    const u = me.user || me;
+    isAdmin = ['admin', 'super_admin'].includes(u.role);
+    document.getElementById('who').textContent = (p.name || u.name || '') + (isAdmin ? ' · reviewer mode (everything unlocked)' : '');
+  } catch (e) {}
+  renderSide(); route();
+}
+window.addEventListener('hashchange', route);
+function route() { const id = location.hash.slice(1); const l = allLessons().find(x => x.id === id); l ? openLesson(l) : renderHome(); renderSide(); }
+
+function renderSide() {
+  const all = allLessons(); const done = all.filter(l => isDone(l.id)).length;
+  const cur = location.hash.slice(1);
+  let h = `<div class="overall"><div class="lbl">Your progress</div><div style="font-weight:800;font-size:18px;margin-top:4px">${done} of ${all.length} lessons</div><div class="bar"><i style="width:${Math.round(done / all.length * 100)}%"></i></div></div>`;
+  h += `<div class="lesson ${!cur ? 'active' : ''}" onclick="location.hash=''"><span class="st">🏠</span>Academy home</div>`;
+  ACADEMY.batches.forEach((b, bi) => {
+    const bu = batchUnlocked(bi);
+    h += `<div class="batch ${bu ? '' : 'locked'}"><h4><span class="num">${bi + 1}</span>${esc(b.title)}</h4>`;
+    b.lessons.forEach((l, li) => {
+      const u = lessonUnlocked(b, li);
+      h += `<div class="lesson ${l.id === cur ? 'active' : ''} ${u ? '' : 'locked'}" ${u ? `onclick="location.hash='${l.id}'"` : ''}><span class="st">${isDone(l.id) ? '✅' : u ? '○' : '🔒'}</span>${esc(l.title)}</div>`;
+    });
+    h += '</div>';
+  });
+  document.getElementById('side').innerHTML = h;
+}
+
+function renderHome() {
+  let h = `<div class="home"><div class="crumb">Welcome</div><h1>${esc(ACADEMY.title)}</h1><p class="sub">${ACADEMY.intro}</p>`;
+  h += `<div class="callout tip"><span class="ic">💡</span><div>Work through the batches in order. Each lesson has short explanations, visuals and activities. Your progress saves automatically, and a batch unlocks when you finish the one before it.</div></div>`;
+  h += '<div class="bcards">';
+  ACADEMY.batches.forEach((b, bi) => {
+    const bu = batchUnlocked(bi); const d = b.lessons.filter(l => isDone(l.id)).length;
+    const first = b.lessons.find((l, li) => lessonUnlocked(b, li) && !isDone(l.id)) || b.lessons[0];
+    h += `<div class="bcard ${bu ? '' : 'locked'}" ${bu ? `onclick="location.hash='${first.id}'"` : ''}><span class="tag">BATCH ${bi + 1}</span><div class="ico">${b.icon}</div><h3>${esc(b.title)}</h3><p>${esc(b.blurb)}</p><div class="bar"><i style="width:${Math.round(d / b.lessons.length * 100)}%"></i></div><div class="hint" style="margin-top:6px">${d}/${b.lessons.length} lessons${bu ? '' : ' · 🔒 locked'}</div></div>`;
+  });
+  h += '</div></div>';
+  document.getElementById('main').innerHTML = h;
+}
+
+// ── Lesson player ───────────────────────────────────────────────
+let L = null, slide = 0, score = 0, totalQ = 0, answered = {};
+function openLesson(l) { for (const k in ORD) delete ORD[k]; for (const k in SRT) delete SRT[k]; L = l; slide = 0; score = 0; totalQ = 0; answered = {}; L.slides.forEach(s => s.blocks.forEach(b => { if (['quiz', 'scenario', 'order', 'sort'].includes(b.t)) totalQ++; })); renderSlide(); window.scrollTo(0, 0); }
+function renderSlide() {
+  const s = L.slides[slide];
+  let h = `<div class="crumb">${esc(L.batch.title)} · Lesson ${L.batch.lessons.indexOf(L) + 1 || L.batch.lessons.findIndex(x => x.id === L.id) + 1}</div><h1>${esc(L.title)}</h1><p class="sub">${esc(L.goal || '')}</p>`;
+  h += '<div class="steps">' + L.slides.map((_, i) => `<i class="${i < slide ? 'done' : i === slide ? 'cur' : ''}"></i>`).join('') + '</div>';
+  h += `<div class="card"><h2>${esc(s.title)}</h2>${s.blocks.map((b, i) => `<div class="blk" id="b${i}">${block(b, i)}</div>`).join('')}</div>`;
+  const last = slide === L.slides.length - 1;
+  h += `<div class="nav"><button class="btn ghost" ${slide === 0 ? 'disabled' : ''} onclick="go(-1)">← Back</button><span class="hint">${slide + 1} / ${L.slides.length}</span><button class="btn" id="nextBtn" onclick="${last ? 'finish()' : 'go(1)'}">${last ? 'Finish lesson ✓' : 'Next →'}</button></div>`;
+  document.getElementById('main').innerHTML = h;
+  gate();
+}
+function key(i) { return slide + ':' + i; }
+function gate() { const s = L.slides[slide]; const need = s.blocks.map((b, i) => ['quiz', 'scenario', 'order', 'sort'].includes(b.t) && !answered[key(i)]).some(Boolean); const nb = document.getElementById('nextBtn'); if (nb) { nb.disabled = need; nb.title = need ? 'Answer the activity to continue' : ''; } }
+function go(d) { slide += d; renderSlide(); window.scrollTo(0, 0); }
+async function finish() {
+  progress[L.id] = { score, total: totalQ };
+  try { await fetch('/api/academy/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lessonId: L.id, score, total: totalQ }) }); } catch (e) {}
+  const all = allLessons(); const idx = all.findIndex(x => x.id === L.id); const nxt = all[idx + 1];
+  const pct = totalQ ? Math.round(score / totalQ * 100) : 100;
+  document.getElementById('main').innerHTML = `<div class="card done-card"><div class="big">${pct >= 80 ? '🎉' : '👍'}</div><h2>Lesson complete: ${esc(L.title)}</h2><p class="sub">${totalQ ? `You got ${score} of ${totalQ} activities right first time (${pct}%).` : 'Nice work.'} ${pct < 80 && totalQ ? 'Worth a second look before you move on.' : ''}</p>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:14px"><button class="btn ghost" onclick="openLesson(L)">Redo lesson</button>${nxt ? `<button class="btn" onclick="location.hash='${nxt.id}'">Next: ${esc(nxt.title)} →</button>` : '<button class="btn" onclick="location.hash=\'\'">Back to Academy home</button>'}</div></div>`;
+  renderSide(); window.scrollTo(0, 0);
+}
+function mark(i, ok) { if (answered[key(i)] === undefined) { answered[key(i)] = ok ? 'ok' : 'no'; if (ok) score++; } else answered[key(i)] = answered[key(i)]; gate(); }
+
+// ── Blocks ──────────────────────────────────────────────────────
+function block(b, i) {
+  switch (b.t) {
+    case 'text': return b.html;
+    case 'callout': return `<div class="callout ${b.kind || 'tip'}"><span class="ic">${{ tip: '💡', rule: '⚠️', stop: '⛔' }[b.kind || 'tip']}</span><div>${b.html}</div></div>`;
+    case 'flow': return (b.title ? `<div class="q">${esc(b.title)}</div>` : '') + `<div class="flow">${b.steps.map((s, k) => `<div class="st2"><span class="n">STEP ${k + 1}</span><b>${esc(s[0])}</b>${s[1] ? `<small>${esc(s[1])}</small>` : ''}</div>`).join('')}</div>`;
+    case 'cols': return `<div class="grid2">${b.cols.map((c, k) => `<div class="col c${(k % 3) + 1}"><h3>${esc(c.title)}</h3>${c.text ? `<p style="margin:0 0 6px;font-size:14.5px">${esc(c.text)}</p>` : ''}${c.points ? `<ul>${c.points.map(p => `<li>${p}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
+    case 'stats': return `<div class="stats">${b.items.map(s => `<div class="stat"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('')}</div>`;
+    case 'flips': return (b.title ? `<div class="q">${esc(b.title)}</div>` : '') + `<div class="flips">${b.items.map(c => `<div class="flip" onclick="this.classList.toggle('on')"><div class="f">${esc(c[0])}</div><div class="tap">Tap to reveal</div><div class="b">${c[1]}</div></div>`).join('')}</div>`;
+    case 'table': return `<table class="t"><tr>${b.head.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${b.rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+    case 'mock': return `<div class="mock"><div class="mh"><span>${esc(b.title)}</span>${b.badge ? `<span class="pill" style="background:${b.badge[1]};color:${b.badge[2]}">${esc(b.badge[0])}</span>` : ''}</div>${b.rows.map(r => `<div class="mr"><div>${esc(r[0])}</div><div>${r[1]}</div></div>`).join('')}</div>`;
+    case 'script': return `<div class="script">${b.lines.map(l => `<div><span class="sp2">${esc(l[0])}:</span> ${esc(l[1])}</div>`).join('')}</div>`;
+    case 'quiz': return quizHtml(b, i, `<div class="q">❓ ${esc(b.q)}</div>`);
+    case 'scenario': return quizHtml(b, i, `<div class="scen"><div class="who2">Scenario${b.who ? ' · ' + esc(b.who) : ''}</div><p>${esc(b.setup)}</p></div><div class="q">${esc(b.q || 'What do you do?')}</div>`);
+    case 'order': return orderHtml(b, i);
+    case 'sort': return sortHtml(b, i);
+  }
+  return '';
+}
+function quizHtml(b, i, head) {
+  const shuffled = b.options.map((o, k) => ({ o, k }));
+  return head + `<div class="opts">${shuffled.map(({ o, k }) => `<button class="opt" onclick="pick(${i},${k})">${esc(Array.isArray(o) ? o[0] : o)}</button>`).join('')}</div><div id="fb${i}"></div>`;
+}
+function pick(i, k) {
+  const b = L.slides[slide].blocks[i]; const right = b.answer;
+  const opts = document.querySelectorAll(`#b${i} .opt`);
+  opts.forEach((el, j) => { el.disabled = true; if (j === right) el.classList.add('right'); else if (j === k) el.classList.add('wrong'); });
+  const ok = k === right; const o = b.options[k];
+  const why = (Array.isArray(o) && o[1]) || b.why || '';
+  document.getElementById('fb' + i).innerHTML = `<div class="fb ${ok ? 'ok' : 'no'}">${ok ? '✅ Correct.' : '❌ Not quite.'} ${why}${!ok && b.why && Array.isArray(o) ? ' ' + b.why : ''}</div>`;
+  mark(i, ok);
+}
+const ORD = {};
+function orderHtml(b, i) {
+  if (!ORD[key(i)]) { const a = b.items.map((_, k) => k); for (let n = 0; n < 20 && a.every((v, k) => v === k); n++) a.sort(() => Math.random() - .5); ORD[key(i)] = a; }
+  const a = ORD[key(i)]; const locked = answered[key(i)] !== undefined;
+  return `<div class="q">🔢 ${esc(b.q)}</div><div class="order">${a.map((k, p) => `<div class="it ${locked ? (k === p ? 'right' : 'wrong') : ''}"><span class="pos">${p + 1}</span>${esc(b.items[k])}${locked ? '' : `<span class="mv"><button onclick="mv(${i},${p},-1)">▲</button><button onclick="mv(${i},${p},1)">▼</button></span>`}</div>`).join('')}</div>
+    ${locked ? `<div class="fb ${answered[key(i)] === 'ok' ? 'ok' : 'no'}">${answered[key(i)] === 'ok' ? '✅ Perfect order.' : '❌ Not quite. The correct order is: ' + b.items.map((x, k) => `${k + 1}. ${esc(x)}`).join(' · ')} ${b.why || ''}</div>` : `<button class="btn cyan" style="margin-top:6px" onclick="checkOrder(${i})">Check my order</button>`}`;
+}
+function mv(i, p, d) { const a = ORD[key(i)]; const q = p + d; if (q < 0 || q >= a.length) return; [a[p], a[q]] = [a[q], a[p]]; document.getElementById('b' + i).innerHTML = orderHtml(L.slides[slide].blocks[i], i); }
+function checkOrder(i) { const a = ORD[key(i)]; mark(i, a.every((v, k) => v === k)); document.getElementById('b' + i).innerHTML = orderHtml(L.slides[slide].blocks[i], i); }
+const SRT = {};
+function sortHtml(b, i) {
+  const sel = SRT[key(i)] = SRT[key(i)] || {}; const locked = answered[key(i)] !== undefined;
+  return `<div class="q">🗂️ ${esc(b.q)}</div><div class="sortq">${b.items.map((it, k) => `<div class="it ${locked ? (sel[k] === it[1] ? 'right' : 'wrong') : ''}"><span>${esc(it[0])}${locked && sel[k] !== it[1] ? ` <b style="color:var(--ok)">→ ${esc(b.buckets[it[1]])}</b>` : ''}</span><span class="bk">${b.buckets.map((bk, j) => `<button class="${sel[k] === j ? 'sel' : ''}" ${locked ? 'disabled' : ''} onclick="srt(${i},${k},${j})">${esc(bk)}</button>`).join('')}</span></div>`).join('')}</div>
+    ${locked ? `<div class="fb ${answered[key(i)] === 'ok' ? 'ok' : 'no'}">${answered[key(i)] === 'ok' ? '✅ All sorted correctly.' : '❌ Some were in the wrong place (corrections shown in green).'} ${b.why || ''}</div>` : `<button class="btn cyan" style="margin-top:6px" onclick="checkSort(${i})">Check</button>`}`;
+}
+function srt(i, k, j) { SRT[key(i)][k] = j; document.getElementById('b' + i).innerHTML = sortHtml(L.slides[slide].blocks[i], i); }
+function checkSort(i) { const b = L.slides[slide].blocks[i]; const sel = SRT[key(i)]; if (Object.keys(sel).length < b.items.length) { alert('Sort every item first.'); return; } mark(i, b.items.every((it, k) => sel[k] === it[1])); document.getElementById('b' + i).innerHTML = sortHtml(b, i); }
+</script>
+<script src="/academy/content.js"></script>
+<script>init();</script>
+</body>
+</html>

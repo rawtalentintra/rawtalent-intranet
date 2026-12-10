@@ -239,6 +239,7 @@ app.use('/api/leads', require('./routes/leads'));
 app.use('/api/centres', require('./routes/centres'));
 app.use('/api/first-shift', require('./routes/firstShift'));
 app.use('/api/uniforms', require('./routes/uniforms'));
+app.use('/api/academy', require('./routes/academy'));
 // QR Code Educator Recruitment (Liam, 13 Oct 2026): public landing-page form + Operations view.
 app.use('/api/public/qr-referrals', require('./routes/qrReferrals').publicRouter);
 app.use('/api/first-booking-free', require('./routes/firstBookingFree'));
@@ -497,6 +498,13 @@ function wfpGuard(req, res) {
   // this one route's target changed.
   res.sendFile(path.join(__dirname, 'views', 'wfp.html'));
 }
+// Sales Academy (Joy, 10 Dec 2026): any signed-in team member.
+app.get('/academy', (req, res) => guardRoute(req, res, 'academy.html'));
+app.get('/academy/content.js', (req, res) => {
+  if (!req.isAuthenticated()) return res.status(401).end();
+  res.set('Cache-Control', 'no-store');
+  res.type('application/javascript').sendFile(path.join(__dirname, 'views', 'academy-content.js'));
+});
 app.get('/wfp', wfpGuard);
 app.get('/wfp/*', wfpGuard);
 
