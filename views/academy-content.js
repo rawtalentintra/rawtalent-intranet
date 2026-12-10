@@ -47,7 +47,7 @@ window.ACADEMY_CONTENT = {
               { t: 'table', head: ['Service type', 'Do we work with it?'], rows: [['Long Day Care', '✅ Yes, our biggest market'], ['OSHC', '✅ Yes, a growing focus'], ['Sessional Kindergarten (9am to 3pm)', '⚪ Rarely need agency staff'], ['Family Day Care', '❌ Not part of our business']] }
             ]},
             { title: 'Who is who in a centre', blocks: [
-              { t: 'flow', title: 'Centre hierarchy (top to bottom)', steps: [['Centre Director', 'Usually our decision maker'], ['Assistant Director / 2IC', 'Second in charge'], ['Educational Leader', 'Leads the program'], ['ECT', 'Early Childhood Teacher (degree)'], ['Room Leader', 'Usually Diploma'], ['Assistant Educator', 'Usually Cert III']] },
+              { t: 'flow', title: 'Centre hierarchy (top to bottom)', steps: [['Centre Director', 'Usually our decision maker'], ['Assistant Director / 2IC', 'Second in charge'], ['Educational Leader', 'Leads the program'], ['ECT', 'Early Childhood Teacher (degree)'], ['Room Leader', 'Usually Diploma'], ['Educator', 'Cert III qualified']] },
               { t: 'callout', kind: 'tip', html: 'The <b>Centre Director</b> (or the 2IC) almost always decides on agencies. When you call, ask for them by name.' }
             ]},
             { title: 'Qualifications decide which shifts an educator can take', blocks: [
