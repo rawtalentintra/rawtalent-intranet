@@ -4838,7 +4838,16 @@
           list.innerHTML = '<div class="empty-wrap"><div class="empty-icon">🎓</div><div class="empty-title">No training courses yet</div></div>';
           return;
         }
-        list.innerHTML = `
+        // Sales Academy (preview: super_admin only until Joy opens it to the Sales Team)
+        const academy = currentUserRole === 'super_admin' ? `
+          <div class="results-label" style="display:block;font-weight:700;color:var(--navy)">Sales Academy <span style="font-size:10px;color:#00BCE0;font-weight:800">PREVIEW</span></div>
+          <a href="/academy" target="_blank" style="display:block;text-decoration:none;margin-bottom:28px;border-radius:14px;padding:22px 26px;background:linear-gradient(135deg,#2B338E,#005CAB);color:#fff">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#7fe3f5">4 BATCHES · 13 LESSONS · INTERACTIVE</div>
+            <div style="font-size:19px;font-weight:800;margin:6px 0 4px">🚀 Raw Talent Sales Academy</div>
+            <div style="font-size:14px;opacity:.9">RT Fundamentals, Booking Basics, Onboarding Basics, then Sales Training: your role on the Sales Team.</div>
+            <div style="margin-top:12px;font-weight:700;font-size:14px">Open the Academy →</div>
+          </a>` : '';
+        list.innerHTML = academy + `
           ${assigned.length ? `
             <div class="results-label" style="display:block;font-weight:700;color:var(--navy)">Assigned to you</div>
             <div class="results-grid" style="margin-bottom:28px">${assigned.map(trainingCourseCard).join('')}</div>
