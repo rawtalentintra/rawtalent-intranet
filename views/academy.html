@@ -202,11 +202,21 @@ function renderSlide() {
   const s = L.slides[slide];
   let h = `<div class="crumb">${esc(L.batch.title)} · Lesson ${L.batch.lessons.indexOf(L) + 1 || L.batch.lessons.findIndex(x => x.id === L.id) + 1}</div><h1>${esc(L.title)}</h1><p class="sub">${esc(L.goal || '')}</p>`;
   h += '<div class="steps">' + L.slides.map((_, i) => `<i class="${i < slide ? 'done' : i === slide ? 'cur' : ''}"></i>`).join('') + '</div>';
-  h += `<div class="card"><h2>${esc(s.title)}</h2>${s.blocks.map((b, i) => `<div class="blk" id="b${i}">${block(b, i)}</div>`).join('')}</div>`;
+  const hasAct = s.blocks.some(b => ['quiz', 'scenario', 'order', 'sort'].includes(b.t));
+  h += `<div class="card">${isAdmin && hasAct ? `<button class="btn ghost" style="float:right;padding:6px 12px;font-size:13px" onclick="SHOWKEY=!SHOWKEY;renderSlide()">🔑 ${SHOWKEY ? 'Hide' : 'Show'} answer key</button>` : ''}<h2>${esc(s.title)}</h2>${s.blocks.map((b, i) => `<div class="blk" id="b${i}">${block(b, i)}</div>${isAdmin && SHOWKEY ? keyHtml(b) : ''}`).join('')}</div>`;
   const last = slide === L.slides.length - 1;
   h += `<div class="nav"><button class="btn ghost" ${slide === 0 ? 'disabled' : ''} onclick="go(-1)">← Back</button><span class="hint">${slide + 1} / ${L.slides.length}</span><button class="btn" id="nextBtn" onclick="${last ? 'finish()' : 'go(1)'}">${last ? 'Finish lesson ✓' : 'Next →'}</button></div>`;
   document.getElementById('main').innerHTML = h;
   gate();
+}
+let SHOWKEY = false;
+function keyHtml(b) {
+  let a;
+  if (b.t === 'quiz' || b.t === 'scenario') { const o = b.options[b.answer]; a = esc(Array.isArray(o) ? o[0] : o); }
+  else if (b.t === 'order') a = b.items.map((x, k) => `${k + 1}. ${esc(x)}`).join('<br>');
+  else if (b.t === 'sort') a = b.items.map(it => `${esc(it[0])} → <b>${esc(b.buckets[it[1]])}</b>`).join('<br>');
+  else return '';
+  return `<div style="margin:-4px 0 14px;padding:10px 14px;border:1.5px dashed #c9a227;background:#fffbea;border-radius:10px;font-size:14px"><b>🔑 Answer key</b><br>${a}</div>`;
 }
 function key(i) { return slide + ':' + i; }
 function gate() { const s = L.slides[slide]; const need = s.blocks.map((b, i) => ['quiz', 'scenario', 'order', 'sort'].includes(b.t) && !answered[key(i)]).some(Boolean); const nb = document.getElementById('nextBtn'); if (nb) { nb.disabled = need; nb.title = need ? 'Answer the activity to continue' : ''; } }
