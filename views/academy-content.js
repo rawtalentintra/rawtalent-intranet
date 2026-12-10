@@ -51,10 +51,10 @@ window.ACADEMY_CONTENT = {
               { t: 'callout', kind: 'tip', html: 'The <b>Centre Director</b> (or the 2IC) almost always decides on agencies. When you call, ask for them by name.' }
             ]},
             { title: 'Qualifications decide which shifts an educator can take', blocks: [
-              { t: 'table', head: ['Code', 'Qualification', 'Can work'], rows: [['ECT', 'Early Childhood Teacher (degree)', 'ECT and Diploma shifts'], ['DE', 'Diploma', 'Diploma / Qualified Educator shifts'], ['Cert III', 'Certificate III', 'Assistant Educator shifts only'], ['TE', 'Studying towards Cert III or Diploma', 'Depends on state and progress'], ['CC / KH', 'Childcare Cook / Kitchen Hand', 'Cook and kitchen shifts']] },
+              { t: 'table', head: ['Code', 'Qualification', 'Can work'], rows: [['ECT', 'Early Childhood Teacher (degree)', 'ECT and Diploma shifts'], ['DE', 'Diploma', 'Diploma / Qualified Educator shifts'], ['Cert III', 'Certificate III', 'Cert III shifts only'], ['TE', 'Studying towards Cert III or Diploma', 'Depends on state and progress'], ['CC / KH', 'Childcare Cook / Kitchen Hand', 'Cook and kitchen shifts']] },
               { t: 'callout', kind: 'rule', html: 'Rule to remember: an educator with a completed Cert III who is enrolled in and actively studying a Diploma counts as <b>Diploma level</b>.' },
               { t: 'callout', kind: 'tip', html: 'Why it matters: <b>ratio</b> is the number of educators per child, and centres must meet it every hour they are open. Separately, at least 50% of educators counted in ratio must hold, or be actively working towards, a Diploma or higher. When a centre is short on either, they need us today.' },
-              { t: 'sort', q: 'Which shift can each educator take?', buckets: ['Assistant Educator only', 'Diploma shifts', 'ECT shifts'], items: [['Maria: Cert III, not studying', 0], ['Jon: Diploma', 1], ['Ana: Bachelor of Early Childhood Teaching', 2], ['Lee: Cert III, enrolled in a Diploma', 1]] }
+              { t: 'sort', q: 'Which shift can each educator take?', buckets: ['Cert III shifts only', 'Diploma shifts', 'ECT shifts'], items: [['Maria: Cert III, not studying', 0], ['Jon: Diploma', 1], ['Ana: Bachelor of Early Childhood Teaching', 2], ['Lee: Cert III, enrolled in a Diploma', 1]] }
             ]}
           ]
         },
