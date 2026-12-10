@@ -143,7 +143,7 @@
 </div>
 <script>
 let ACADEMY;
-let progress = {}; let isAdmin = false;
+let progress = {}; let isAdmin = false; let isSuper = false;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const allLessons = () => ACADEMY.batches.flatMap(b => b.lessons.map(l => ({ ...l, batch: b })));
 const isDone = id => !!progress[id];
@@ -157,7 +157,7 @@ async function init() {
     const [p, me] = await Promise.all([fetch('/api/academy/progress').then(r => r.json()), fetch('/auth/me').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
     (p.progress || []).forEach(r => progress[r.lesson_id] = r);
     const u = me.user || me;
-    isAdmin = ['admin', 'super_admin'].includes(u.role);
+    isAdmin = ['admin', 'super_admin'].includes(u.role); isSuper = u.role === 'super_admin';
     document.getElementById('who').textContent = (p.name || u.name || '') + (isAdmin ? ' · reviewer mode (everything unlocked)' : '');
   } catch (e) {}
   renderSide(); route();
@@ -203,7 +203,7 @@ function renderSlide() {
   let h = `<div class="crumb">${esc(L.batch.title)} · Lesson ${L.batch.lessons.indexOf(L) + 1 || L.batch.lessons.findIndex(x => x.id === L.id) + 1}</div><h1>${esc(L.title)}</h1><p class="sub">${esc(L.goal || '')}</p>`;
   h += '<div class="steps">' + L.slides.map((_, i) => `<i class="${i < slide ? 'done' : i === slide ? 'cur' : ''}"></i>`).join('') + '</div>';
   const hasAct = s.blocks.some(b => ['quiz', 'scenario', 'order', 'sort'].includes(b.t));
-  h += `<div class="card">${isAdmin && hasAct ? `<button class="btn ghost" style="float:right;padding:6px 12px;font-size:13px" onclick="SHOWKEY=!SHOWKEY;renderSlide()">🔑 ${SHOWKEY ? 'Hide' : 'Show'} answer key</button>` : ''}<h2>${esc(s.title)}</h2>${s.blocks.map((b, i) => `<div class="blk" id="b${i}">${block(b, i)}</div>${isAdmin && SHOWKEY ? keyHtml(b) : ''}`).join('')}</div>`;
+  h += `<div class="card">${isSuper && hasAct ? `<button class="btn ghost" style="float:right;padding:6px 12px;font-size:13px" onclick="SHOWKEY=!SHOWKEY;renderSlide()">🔑 ${SHOWKEY ? 'Hide' : 'Show'} answer key</button>` : ''}<h2>${esc(s.title)}</h2>${s.blocks.map((b, i) => `<div class="blk" id="b${i}">${block(b, i)}</div>${isSuper && SHOWKEY ? keyHtml(b) : ''}`).join('')}</div>`;
   const last = slide === L.slides.length - 1;
   h += `<div class="nav"><button class="btn ghost" ${slide === 0 ? 'disabled' : ''} onclick="go(-1)">← Back</button><span class="hint">${slide + 1} / ${L.slides.length}</span><button class="btn" id="nextBtn" onclick="${last ? 'finish()' : 'go(1)'}">${last ? 'Finish lesson ✓' : 'Next →'}</button></div>`;
   document.getElementById('main').innerHTML = h;
