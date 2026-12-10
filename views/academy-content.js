@@ -64,8 +64,8 @@ window.ACADEMY_CONTENT = {
           slides: [
             { title: 'How the team fits together', blocks: [
               { t: 'cols', cols: [
-                { title: '🧭 Leadership and field sales', points: ['<b>Liam</b>: founder and director, leads strategy and big accounts', '<b>Workforce Partners (WFPs)</b>: visit centres in person and own the centre relationship (e.g. <b>Gwen</b> in SA)', 'WFPs visit centres between 10:30am and 2:30pm only, never at drop-off or pick-up'] },
-                { title: '⚙️ Operations (mostly Philippines)', points: ['<b>Sophia</b>: Operations Manager (AM)', '<b>Joy</b>: Operations Manager (PM), also builds HeartBeat and our email journeys', 'Morning and afternoon consultants fill bookings and onboard educators'] },
+                { title: '🧭 Leadership and field sales', points: ['<b>Liam</b>: founder and director, leads strategy and big accounts', '<b>Joy</b>: Business Optimisation Partner, reports to Liam; builds HeartBeat and our email journeys', '<b>Workforce Partners (WFPs)</b>: visit centres in person and own the centre relationship (e.g. <b>Gwen</b> in SA)'] },
+                { title: '⚙️ Operations (mostly Philippines)', points: ['<b>Sophia</b>: Operations Manager, reports to Liam', 'Morning and afternoon consultants fill bookings and onboard educators'] },
                 { title: '📞 Sales Team (you)', points: ['A dedicated phone sales team in Manila, separate from the ops consultants', 'You support the WFPs by phone', 'You own the smaller centres (Tiers D and E) and help every tier stay consistent'] }
               ]},
               { t: 'callout', kind: 'rule', html: 'Relationships belong to <b>people, not states</b>: whoever sets up or meets a centre owns it, and their name appears on that centre\'s emails.' }
