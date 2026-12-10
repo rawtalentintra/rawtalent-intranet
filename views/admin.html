@@ -12139,6 +12139,7 @@
     }
 
     function renderUniforms() {
+      if (uniformScope === 'send') return renderUniSendList();
       const all = uniLocFilter(uniformData.educators);
       const tests = {
         all: () => true, banned: e => e.banned && e.banned.length, list: e => e.onUniformList, upcoming: e => e.upcoming > 0,
@@ -12154,7 +12155,7 @@
         card('Need a hat', n('noHat'), 'not ticked yet', '#c0392b');
       const scopeBtn = (k, l) => `<button type="button" class="leads-closed-tab${uniformScope === k ? ' active' : ''}" onclick="setUniformScope('${k}')">${l}</button>`;
       const chips = [['all', 'All'], ['list', 'Uniform list'], ['banned', 'Banned somewhere'], ['upcoming', 'Has upcoming shifts'], ['noShirt', 'Needs shirt'], ['noHat', 'Needs hat'], ['complete', 'Shirt + hat']];
-      document.getElementById('uniformScopeTabs').innerHTML = scopeBtn('bambini', 'Bambini') + scopeBtn('all', 'All educators');
+      document.getElementById('uniformScopeTabs').innerHTML = scopeBtn('bambini', 'Bambini') + scopeBtn('all', 'All educators') + scopeBtn('send', '📦 Send list');
       document.getElementById('uniformFilters').innerHTML =
         chips.map(([k, l]) => `<button type="button" class="uf-chip${uniformFilter === k ? ' active' : ''}" onclick="setUniformFilter('${k}')">${l} <span class="uf-count">${n(k)}</span></button>`).join('');
       const q = (document.getElementById('uniformSearch').value || '').toLowerCase().trim();
@@ -12164,7 +12165,7 @@
       const td = (h, st = '') => `<td style="padding:8px 10px;font-size:13px;vertical-align:middle;${st}">${h}</td>`;
       const w = uniformData.weights;
       const scoreTip = `Past 12 months: +${w.shift} per completed shift, +${w.recent} more if in the last 90 days, +${w.requested} per booking a centre requested them by name, +${w.favourite} per centre favourite, ${w.cancelled} per shift they cancelled`;
-      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('#')}${th('Educator')}${th('Shifts (past year)')}${th('Cancelled', 'Shifts the educator cancelled in the past year')}${th('Banned at')}${th('Bambini')}${uniCentres.size ? th(uniCentres.size > 1 ? 'Nearest centre' : 'Distance') : ''}${th('Last shift')}${th('Next shift')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
+      document.getElementById('uniformTable').innerHTML = rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('#')}${th('Educator')}${th('Shifts (past year)')}${th('Cancelled', 'Shifts the educator cancelled in the past year')}${th('Banned at')}${th('Bambini')}${uniCentres.size ? th(uniCentres.size > 1 ? 'Nearest centre' : 'Distance') : ''}${th('Last shift')}${th('Next shift')}${th('Shirt')}${th('Size')}${th('Hat')}${th('Notes')}${th('Send list', 'Hand-pick for Liam to send a uniform')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
         ${td(e.rank, 'color:var(--text-muted)')}
         ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(e.educatorUserId)}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a>${e.onUniformList ? ' <span title="On Liam\'s uniform list" style="font-size:11px">👕</span>' : ''}<div style="font-size:11.5px;color:var(--text-muted)">${escHtml([e.suburb, e.phone].filter(Boolean).join(' · '))}</div>`)}
         ${td(`${e.completed}${e.recent ? ` <span style="font-size:11px;color:var(--text-muted)">(${e.recent} recent)</span>` : ''}`)}
@@ -12177,7 +12178,54 @@
         ${td(`<select class="form-control" style="padding:4px 6px;min-width:70px" onchange="saveUniform('${e.educatorUserId}', {shirtSize: this.value})"><option value="">—</option>${uniformData.sizes.map(z => `<option ${e.shirtSize === z ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
         ${td(`<input type="checkbox" ${e.hasHat ? 'checked' : ''} onchange="saveUniform('${e.educatorUserId}', {hasHat: this.checked})" style="width:18px;height:18px">`)}
         ${td(`<input class="form-control" style="padding:4px 8px;min-width:160px" value="${escHtml(e.notes || '')}" placeholder="e.g. posted 8 Dec" onchange="saveUniform('${e.educatorUserId}', {notes: this.value})">`)}
+        ${td(e.sendStatus ? uniSendBadge(e.sendStatus) : `<button type="button" class="btn-secondary" style="padding:3px 10px;font-size:12px" onclick="saveUniform('${e.educatorUserId}', {sendStatus: 'prep'})">+ Pick</button>`)}
       </tr>`).join('')}</tbody></table>` : '<div style="padding:20px;color:var(--text-muted);font-size:13px">No educators match.</div>';
+    }
+
+    // Send list (Liam, 9 Dec 2026): Sophia picks (Preparing) → verifies email,
+    // physical address and sizes (Ready for Liam) → Liam ticks it off (Sent).
+    let uniSendStage = 'ready';
+    const UNI_STAGES = [['prep', 'Preparing', '#fef3c7', '#b45309'], ['ready', 'Ready for Liam', '#e0f2fe', '#005CAB'], ['sent', 'Sent', '#dcfce7', '#15803d']];
+    function uniSendBadge(st) { const x = UNI_STAGES.find(z => z[0] === st) || UNI_STAGES[0]; return `<span style="background:${x[2]};color:${x[3]};font-weight:700;font-size:11.5px;border-radius:999px;padding:3px 9px;white-space:nowrap">${x[1]}</span>`; }
+    function setUniSendStage(k) { uniSendStage = k; renderUniforms(); }
+    function renderUniSendList() {
+      const list = uniformData.educators.filter(e => e.sendStatus);
+      const st = e => (uniMap && uniMap.byId.get(e.educatorUserId) || {}).state || '';
+      const n = k => list.filter(e => e.sendStatus === k).length;
+      const card = (label, value, sub, color) => `<div class="admin-table-card" style="padding:18px 20px"><div style="font-size:30px;font-weight:800;line-height:1.1;color:${value ? (color || 'var(--navy)') : '#9ca3af'}">${value}</div><div style="font-size:13px;font-weight:700;color:var(--navy);margin-top:6px">${label}</div><div style="font-size:12px;color:var(--text-muted);margin-top:2px">${sub}</div></div>`;
+      document.getElementById('uniformStats').innerHTML =
+        card('Preparing', n('prep'), 'picked, details still to check', '#b45309') +
+        card('Ready for Liam', n('ready'), 'email, address and sizes verified', '#005CAB') +
+        card('Sent', n('sent'), 'ticked off by Liam', '#15803d') +
+        card('SA on the list', list.filter(e => e.sendStatus !== 'sent' && st(e) === 'SA').length, 'Liam: keep SA picks to a minimum', '#c0392b');
+      document.getElementById('uniformFilters').innerHTML = UNI_STAGES.map(([k, l]) => `<button type="button" class="uf-chip${uniSendStage === k ? ' active' : ''}" onclick="setUniSendStage('${k}')">${l} <span class="uf-count">${n(k)}</span></button>`).join('');
+      document.getElementById('uniStatePills').innerHTML = '';
+      const q = (document.getElementById('uniformSearch').value || '').toLowerCase().trim();
+      const rows = list.filter(e => e.sendStatus === uniSendStage).filter(e => !q || (e.name + ' ' + (e.postalAddress || '') + ' ' + (e.email || '')).toLowerCase().includes(q))
+        .sort((a, b) => uniSendStage === 'sent' ? String(b.sentAt || '').localeCompare(String(a.sentAt || '')) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
+      const th = t => `<th style="text-align:left;padding:8px 10px;font-size:12px;color:var(--text-muted)">${t}</th>`;
+      const td = (h, s2 = '') => `<td style="padding:8px 10px;font-size:13px;vertical-align:middle;${s2}">${h}</td>`;
+      const ro = uniSendStage === 'sent';
+      const id = e => e.educatorUserId;
+      const done = e => e.emailVerified && e.postalAddress && e.shirtSize;
+      const action = e => e.sendStatus === 'prep'
+        ? `<button type="button" class="btn-primary" style="padding:4px 10px;font-size:12px" ${done(e) ? '' : 'disabled title="Verify the email and add the address and shirt size first"'} onclick="saveUniform('${id(e)}', {sendStatus: 'ready'})">Ready for Liam →</button> <button type="button" class="btn-secondary" style="padding:4px 8px;font-size:12px" onclick="saveUniform('${id(e)}', {sendStatus: ''})">Remove</button>`
+        : e.sendStatus === 'ready'
+        ? `<label style="display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer;white-space:nowrap"><input type="checkbox" style="width:18px;height:18px" onchange="if (this.checked) saveUniform('${id(e)}', {sendStatus: 'sent'})"> Sent</label><button type="button" style="border:0;background:none;color:var(--text-muted);font-size:11.5px;cursor:pointer;padding:2px 0" onclick="saveUniform('${id(e)}', {sendStatus: 'prep'})">← back to Preparing</button>`
+        : `<div style="font-size:12px">${e.sentAt ? new Date(e.sentAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''}</div><div style="font-size:11px;color:var(--text-muted)">${escHtml(e.sentBy || '')}</div><button type="button" style="border:0;background:none;color:var(--text-muted);font-size:11.5px;cursor:pointer;padding:2px 0" onclick="saveUniform('${id(e)}', {sendStatus: 'ready'})">Undo</button>`;
+      const hint = uniSendStage === 'prep' ? 'Pick educators with <b>+ Pick</b> on the Bambini or All educators tab. Verify the email, add the physical address and sizes, then move them to Ready for Liam.'
+        : uniSendStage === 'ready' ? 'Liam\'s list: tick <b>Sent</b> once the uniform is posted. It moves to Sent and marks shirt and hat as received.'
+        : 'Everyone already sent a uniform, including the first batch Sophia sent before this list existed.';
+      document.getElementById('uniformTable').innerHTML = `<div style="padding:6px 10px 10px;font-size:12.5px;color:var(--text-muted)">${hint}</div>` + (rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr style="border-bottom:1px solid var(--gray-200)">${th('Educator')}${th('State')}${th('Email')}${th('Physical address')}${th('Shirt')}${th('Hat')}${th('Notes')}${th('')}</tr></thead><tbody>${rows.map(e => `<tr style="border-bottom:1px solid var(--gray-100)">
+        ${td(`<a href="https://backoffice.rawtalent.com.au/#/candidateDetails?userID=${encodeURIComponent(id(e))}" target="_blank" style="font-weight:600">${escHtml(e.name)}</a><div style="font-size:11.5px;color:var(--text-muted)">${escHtml([e.phone, e.bambiniCentres.length ? 'Bambini ' + e.bambiniCentres.join(', ') : ''].filter(Boolean).join(' · '))}</div>`)}
+        ${td(st(e) ? `<span style="${st(e) === 'SA' && !ro ? 'background:#fee2e2;color:#b91c1c;' : ''}font-weight:600;border-radius:6px;padding:2px 6px">${st(e)}</span>` : '—')}
+        ${td(`<div style="font-size:12.5px">${escHtml(e.email || '—')}</div>${ro ? '' : `<label style="font-size:12px;display:flex;gap:5px;align-items:center;margin-top:3px;cursor:pointer"><input type="checkbox" ${e.emailVerified ? 'checked' : ''} onchange="saveUniform('${id(e)}', {emailVerified: this.checked})"> verified</label>`}`)}
+        ${td(ro ? escHtml(e.postalAddress || '—') : `<textarea class="form-control" rows="2" style="padding:4px 8px;min-width:220px;font-size:12.5px" placeholder="Street, suburb, state, postcode" onchange="saveUniform('${id(e)}', {postalAddress: this.value})">${escHtml(e.postalAddress || '')}</textarea>`)}
+        ${td(ro ? escHtml(e.shirtSize || '—') : `<select class="form-control" style="padding:4px 6px;min-width:70px" onchange="saveUniform('${id(e)}', {shirtSize: this.value})"><option value="">—</option>${uniformData.sizes.map(z => `<option ${e.shirtSize === z ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
+        ${td(ro ? escHtml(e.hatSize || '—') : `<input class="form-control" style="padding:4px 8px;width:80px" value="${escHtml(e.hatSize || '')}" placeholder="e.g. M" onchange="saveUniform('${id(e)}', {hatSize: this.value})">`)}
+        ${td(`<input class="form-control" style="padding:4px 8px;min-width:140px" value="${escHtml(e.notes || '')}" onchange="saveUniform('${id(e)}', {notes: this.value})">`)}
+        ${td(action(e))}
+      </tr>`).join('')}</tbody></table>` : '<div style="padding:20px;color:var(--text-muted);font-size:13px">Nobody here yet.</div>');
     }
     function showUniBanned(id) {
       const e = uniformData.educators.find(x => x.educatorUserId === id); if (!e) return;
@@ -12202,8 +12250,8 @@
         const row = await res.json();
         if (!res.ok) throw new Error(row.error || 'Save failed');
         const e = uniformData.educators.find(x => x.educatorUserId === id);
-        if (e) Object.assign(e, { hasShirt: row.has_shirt, hasHat: row.has_hat, shirtSize: row.shirt_size, notes: row.notes });
-        if ('hasShirt' in patch || 'hasHat' in patch) renderUniforms();
+        if (e) Object.assign(e, { hasShirt: row.has_shirt, hasHat: row.has_hat, shirtSize: row.shirt_size, notes: row.notes, sendStatus: row.send_status || null, hatSize: row.hat_size, postalAddress: row.postal_address, emailVerified: row.email_verified, sentAt: row.sent_at, sentBy: row.sent_by, onUniformList: true });
+        if ('hasShirt' in patch || 'hasHat' in patch || 'sendStatus' in patch || 'emailVerified' in patch || 'postalAddress' in patch || 'shirtSize' in patch) renderUniforms();
       } catch (err) { alert('Could not save: ' + err.message); loadUniforms(); }
     }
 

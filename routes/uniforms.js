@@ -82,7 +82,9 @@ router.get('/', async (req, res) => {
         banned: (Array.isArray(c.bans) ? c.bans : []).filter(x => x && x.isCurrentlyBanned).map(x => ({
           centre: String(x.locationName || x.clientName || '').trim(), reason: x.banMessage && x.banMessage !== 'N/A' ? x.banMessage : null,
           date: x.createdDate ? String(x.createdDate).slice(0, 10) : null })),
-        hasShirt: !!u.has_shirt, hasHat: !!u.has_hat, shirtSize: u.shirt_size || null, notes: u.notes || null, onUniformList: uniById.has(e.educatorUserId)
+        hasShirt: !!u.has_shirt, hasHat: !!u.has_hat, shirtSize: u.shirt_size || null, notes: u.notes || null, onUniformList: uniById.has(e.educatorUserId),
+        email: c.email || null, sendStatus: u.send_status || null, hatSize: u.hat_size || null, postalAddress: u.postal_address || null,
+        emailVerified: !!u.email_verified, sentAt: u.sent_at || null, sentBy: u.sent_by || null
       };
     }).sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
     if (scope === 'all') educators = educators.filter((e, i) => i < 300 || e.onUniformList);
@@ -94,21 +96,35 @@ router.get('/', async (req, res) => {
 });
 
 // Only the fields sent change, so each checkbox saves on its own.
+// Only the fields sent change, so each checkbox saves on its own.
+const SEND = ['prep', 'ready', 'sent'];
 router.put('/:educatorUserId', async (req, res) => {
   const b = req.body || {};
   if ('shirtSize' in b && b.shirtSize && !SIZES.includes(b.shirtSize)) return res.status(400).json({ error: 'Invalid size' });
+  if ('sendStatus' in b && b.sendStatus && !SEND.includes(b.sendStatus)) return res.status(400).json({ error: 'Invalid send status' });
   try {
     const db = getDb();
     const id = String(req.params.educatorUserId);
     const ex = (await db.execute({ sql: 'SELECT * FROM educator_uniforms WHERE educator_user_id = ?', args: [id] })).rows[0] || {};
     const bool = (k, col) => (k in b ? !!b[k] : !!ex[col]);
-    const val = (k, col) => (k in b ? (b[k] === '' ? null : b[k]) : (ex[col] ?? null));
+    const val = (k, col) => (k in b ? (b[k] === '' || b[k] == null ? null : String(b[k]).trim() || null) : (ex[col] ?? null));
+    const status = val('sendStatus', 'send_status');
+    const row = { shirt: val('shirtSize', 'shirt_size'), addr: val('postalAddress', 'postal_address'), ev: bool('emailVerified', 'email_verified') };
+    // Liam: nothing reaches his list without a verified email, a physical address and sizes.
+    if ((status === 'ready' || status === 'sent') && 'sendStatus' in b && status !== ex.send_status && (!row.ev || !row.addr || !row.shirt))
+      return res.status(400).json({ error: 'Verify the email and add the physical address and shirt size first' });
+    const sentNow = status === 'sent' && ex.send_status !== 'sent';
     await db.execute({
-      sql: `INSERT INTO educator_uniforms (educator_user_id, has_shirt, has_hat, shirt_size, notes, updated_by)
-            VALUES (?, ?, ?, ?, ?, ?)
+      sql: `INSERT INTO educator_uniforms (educator_user_id, has_shirt, has_hat, shirt_size, notes, updated_by, send_status, hat_size, postal_address, email_verified, sent_at, sent_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (educator_user_id) DO UPDATE SET has_shirt = excluded.has_shirt, has_hat = excluded.has_hat,
-              shirt_size = excluded.shirt_size, notes = excluded.notes, updated_by = excluded.updated_by, updated_at = now()`,
-      args: [id, bool('hasShirt', 'has_shirt'), bool('hasHat', 'has_hat'), val('shirtSize', 'shirt_size'), val('notes', 'notes'), req.user.email]
+              shirt_size = excluded.shirt_size, notes = excluded.notes, updated_by = excluded.updated_by, updated_at = now(),
+              send_status = excluded.send_status, hat_size = excluded.hat_size, postal_address = excluded.postal_address,
+              email_verified = excluded.email_verified, sent_at = excluded.sent_at, sent_by = excluded.sent_by`,
+      args: [id, sentNow ? true : bool('hasShirt', 'has_shirt'), sentNow ? true : bool('hasHat', 'has_hat'), row.shirt, val('notes', 'notes'), req.user.email,
+        status, val('hatSize', 'hat_size'), row.addr, row.ev,
+        status === 'sent' ? (sentNow ? new Date().toISOString() : ex.sent_at) : null,
+        status === 'sent' ? (sentNow ? req.user.email : ex.sent_by) : null]
     });
     res.json((await db.execute({ sql: 'SELECT * FROM educator_uniforms WHERE educator_user_id = ?', args: [id] })).rows[0]);
   } catch (err) {

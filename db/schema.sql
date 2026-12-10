@@ -3457,6 +3457,23 @@ CREATE TABLE IF NOT EXISTS educator_uniforms (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 ALTER TABLE educator_uniforms ENABLE ROW LEVEL SECURITY;
+-- Send list (Liam, 9 Dec 2026 Project Update): Sophia hand-picks educators
+-- (status 'prep'), verifies email, physical address and sizes ('ready'), then
+-- Liam ticks them off as he sends ('sent').
+ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS send_status TEXT;
+ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS hat_size TEXT;
+ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS postal_address TEXT;
+ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ;
+ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS sent_by CITEXT;
+-- The first batch Sophia sent Liam (already posted). Only fills rows with no
+-- send status yet, so it never undoes later edits on boot.
+INSERT INTO educator_uniforms (educator_user_id, send_status, sent_by, sent_at)
+SELECT id, 'sent', 'first batch (before HeartBeat)', '2026-12-08' FROM unnest(ARRAY[
+  '27806','16433','19280','19321','27975','25239','20466','19199','26656','25652','18072',
+  '26863','23603','23753','19739','21876','23843','27675','16502','24332']) AS id
+ON CONFLICT (educator_user_id) DO UPDATE SET send_status = 'sent', sent_by = excluded.sent_by, sent_at = excluded.sent_at
+  WHERE educator_uniforms.send_status IS NULL;
 
 -- Sales Academy (Joy, 10 Dec 2026): interactive training for the new Sales
 -- Team in batches (Fundamentals, Booking, Onboarding, Sales). One row per
