@@ -111,8 +111,8 @@ router.put('/:educatorUserId', async (req, res) => {
     const status = val('sendStatus', 'send_status');
     const row = { shirt: val('shirtSize', 'shirt_size'), addr: val('postalAddress', 'postal_address'), ev: bool('emailVerified', 'email_verified') };
     // Liam: nothing reaches his list without a verified email, a physical address and sizes.
-    if ((status === 'ready' || status === 'sent') && 'sendStatus' in b && status !== ex.send_status && (!row.ev || !row.addr || !row.shirt))
-      return res.status(400).json({ error: 'Verify the email and add the physical address and shirt size first' });
+    if ((status === 'ready' || status === 'sent') && 'sendStatus' in b && status !== ex.send_status && (!row.ev || !row.addr || !(row.shirt || (ex.has_shirt && val('hatSize', 'hat_size')))))
+      return res.status(400).json({ error: 'Verify the email and add the physical address and shirt size (or hat size, if they already have a shirt) first' });
     const sentNow = status === 'sent' && ex.send_status !== 'sent';
     await db.execute({
       sql: `INSERT INTO educator_uniforms (educator_user_id, has_shirt, has_hat, shirt_size, notes, updated_by, send_status, hat_size, postal_address, email_verified, sent_at, sent_by)

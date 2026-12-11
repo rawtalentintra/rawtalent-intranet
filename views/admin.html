@@ -12207,7 +12207,7 @@
       const td = (h, s2 = '') => `<td style="padding:8px 10px;font-size:13px;vertical-align:middle;${s2}">${h}</td>`;
       const ro = uniSendStage === 'sent';
       const id = e => e.educatorUserId;
-      const done = e => e.emailVerified && e.postalAddress && e.shirtSize;
+      const done = e => e.emailVerified && e.postalAddress && (e.shirtSize || (e.hasShirt && e.hatSize)); // hat-only if they already have a shirt
       const action = e => e.sendStatus === 'prep'
         ? `<button type="button" class="btn-primary" style="padding:4px 10px;font-size:12px" ${done(e) ? '' : 'disabled title="Verify the email and add the address and shirt size first"'} onclick="saveUniform('${id(e)}', {sendStatus: 'ready'})">Ready for Liam →</button> <button type="button" class="btn-secondary" style="padding:4px 8px;font-size:12px" onclick="saveUniform('${id(e)}', {sendStatus: ''})">Remove</button>`
         : e.sendStatus === 'ready'
