@@ -53,7 +53,12 @@ async function desiredContacts({ withJobAdder = true } = {}) {
   // 2. RT centres: the centre/location contact numbers.
   const { centres } = await require('../routes/centres').getCentresAndBookings();
   for (const c of centres.filter(c => c.isActive !== false)) {
-    for (const ph of [c.contactNo, ...(c.allPhones || [])]) add(ph, { first: clean(c.name), last: '', kind: 'Centre', company: c.contactName ? clean(c.contactName) : '' });
+    for (const ph of [c.contactNo, ...(c.allPhones || [])]) {
+      const p = e164(ph); const cur = p && want.get(p);
+      // Edge Early Learning centres were taken over by Montessori Academy and RT keeps both rows on the same number: the newer name wins.
+      if (cur && cur.kind === 'Centre' && /edge early learning/i.test(cur.first) && !/edge early learning/i.test(c.name)) want.delete(p);
+      add(ph, { first: clean(c.name), last: '', kind: 'Centre', company: c.contactName ? clean(c.contactName) : '' });
+    }
   }
 
   // 3. JobAdder candidates (if JobAdder is connected).
@@ -162,7 +167,7 @@ function parseCsv(text) {
 const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // Manual corrections reported by the team (phone -> display name), applied over RT.
-const OVERRIDES = { '+61735560467': 'Montessori Academy Burpengary East (was Edge North Harbour)' };
+const OVERRIDES = {};
 
 async function buildCsv(exportText) {
   const { want, jobAdder } = await desiredContacts({ withJobAdder: false });
@@ -197,8 +202,11 @@ async function buildCsv(exportText) {
     if (!h) {
       const company = isCentre && c.first.includes(' - ') ? c.first.split(' - ').slice(1).join(' - ') : '';
       out.push(line(name, '', isCentre ? 'Team' : c.first, isCentre ? '' : c.last, p, isCentre ? 'work' : 'mobile', company)); created++;
+    } else if (isCentre && /edge early learning/i.test(h.name) && !/edge early learning/i.test(c.first)) {
+      const r = h.row.slice(); const who = h.name.includes(' from ') ? h.name.split(' from ')[0] : 'Team'; r[0] = `${who} from ${c.first}`; const co = c.first.split(' - ').pop(); if (co && co !== c.first) r[17] = co;
+      out.push(r.map(csvCell).join(',')); edited++;
     }
-    // Existing names are never auto-renamed (many are nicknames); fix wrong ones via OVERRIDES.
+    // Other existing names are never auto-renamed (many are nicknames); fix wrong ones via OVERRIDES.
   }
   return { csv: '﻿' + out.join('\r\n') + '\r\n', stats: { inExport: have.size, wanted: want.size, created, edited, jobAdder } };
 }
