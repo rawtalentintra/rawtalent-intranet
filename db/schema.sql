@@ -3468,11 +3468,12 @@ ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ;
 ALTER TABLE educator_uniforms ADD COLUMN IF NOT EXISTS sent_by CITEXT;
 -- The first batch Sophia sent Liam (already posted). Only fills rows with no
 -- send status yet, so it never undoes later edits on boot.
-INSERT INTO educator_uniforms (educator_user_id, send_status, sent_by, sent_at)
-SELECT id, 'sent', 'first batch (before HeartBeat)', '2026-12-08' FROM unnest(ARRAY[
+-- 11 Dec 2026: Sophia's final list = the batch to SEND, so they start on the Pick list (prep), not Sent.
+INSERT INTO educator_uniforms (educator_user_id, send_status)
+SELECT id, 'prep' FROM unnest(ARRAY[
   '27806','16433','19280','19321','27975','25239','20466','19199','26656','25652','18072',
   '26863','23603','23753','19739','21876','23843','27675','16502','24332']) AS id
-ON CONFLICT (educator_user_id) DO UPDATE SET send_status = 'sent', sent_by = excluded.sent_by, sent_at = excluded.sent_at
+ON CONFLICT (educator_user_id) DO UPDATE SET send_status = 'prep'
   WHERE educator_uniforms.send_status IS NULL;
 
 -- Sales Academy (Joy, 10 Dec 2026): interactive training for the new Sales
