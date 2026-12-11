@@ -39,4 +39,35 @@ router.post('/token', requireSuperAdmin, express.urlencoded({ extended: false })
   } catch (e) { res.status(500).send('Failed: ' + e.message); }
 });
 
+
+// CSV route: upload Control Hub's contacts export, download only new/changed contacts.
+router.get('/csv', requireSuperAdmin, (req, res) => {
+  res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Webex contacts CSV</title>
+  <body style="font-family:system-ui;background:#f5f7fb;padding:24px;max-width:680px;margin:auto">
+  <h2>Webex contacts: weekly CSV</h2>
+  <ol><li>Control Hub → Users → <b>Contacts</b> → Manage contacts → Create or edit via CSV → <b>Export</b> the current contacts.</li>
+  <li>Pick that file below and click <b>Build CSV</b> (takes a minute, it reads RT educators and centres).</li>
+  <li>Back in Control Hub → Manage contacts → <b>Create or edit via CSV</b> → upload the downloaded file.</li></ol>
+  <p><input type="file" id="f" accept=".csv"> <button id="b" style="padding:8px 16px">Build CSV</button></p><p id="s"></p>
+  <script>
+  document.getElementById('b').onclick = async () => {
+    const f = document.getElementById('f').files[0]; const s = document.getElementById('s');
+    if (!f) { s.textContent = 'Pick the export first.'; return; }
+    s.textContent = 'Working…';
+    const r = await fetch('/auth/webex-contacts/csv', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: await f.text() });
+    if (!r.ok) { s.textContent = 'Failed: ' + await r.text(); return; }
+    const st = JSON.parse(r.headers.get('X-Stats') || '{}');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
+    a.download = 'webex-contacts-update-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+    s.textContent = 'Done: ' + st.created + ' new, ' + st.edited + ' changed (' + st.inExport + ' numbers already in Webex). JobAdder: ' + st.jobAdder;
+  };
+  </script></body>`);
+});
+router.post('/csv', requireSuperAdmin, express.text({ type: '*/*', limit: '25mb' }), async (req, res) => {
+  try {
+    const { csv, stats } = await svc.buildCsv(typeof req.body === 'string' ? req.body : '');
+    res.set('Content-Type', 'text/csv; charset=utf-8').set('X-Stats', JSON.stringify(stats)).send(csv);
+  } catch (e) { res.status(500).send(e.message); }
+});
+
 module.exports = router;

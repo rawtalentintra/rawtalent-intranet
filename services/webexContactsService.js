@@ -41,7 +41,7 @@ function e164(p) {
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 
 // Everyone who should be in Webex, keyed by phone.
-async function desiredContacts() {
+async function desiredContacts({ withJobAdder = true } = {}) {
   const want = new Map();
   const add = (phone, c) => { const p = e164(phone); if (p && !want.has(p)) want.set(p, { ...c, phone: p }); };
 
@@ -59,7 +59,7 @@ async function desiredContacts() {
   // 3. JobAdder candidates (if JobAdder is connected).
   let jobAdder = 'not connected';
   try {
-    const tok = await require('./jobAdderService').getValidAccessToken();
+    const tok = withJobAdder ? await require('./jobAdderService').getValidAccessToken() : null;
     if (tok) {
       let offset = 0, n = 0;
       for (let page = 0; page < 300; page++) {
@@ -141,4 +141,66 @@ async function status() {
   return { connected: !!(await accessToken().catch(() => null)), last_sync_at: s?.last_sync_at || null, last_sync_result: s?.last_sync_result ? JSON.parse(s.last_sync_result) : null };
 }
 
-module.exports = { sync, status };
+
+// ---- CSV route (works without the Webex API scopes) ----
+// Takes Control Hub's "Export contacts" CSV, returns a CSV for "Create or edit via CSV" holding only
+// new contacts (blank UUID) and contacts whose name should change (with UUID). Names follow the
+// existing hand-built style: "First Last - Educator"; centres "Team from <RT centre name>".
+const CSV_HEAD = ["Display Name","Contact UUID","First Name","Last Name","Phone Number 1","Phone Number 1 Type","Phone Number 2","Phone Number 2 Type","Phone Number 3","Phone Number 3 Type","Phone Number 4","Phone Number 4 Type","Phone Number 5","Phone Number 5 Type","Contact Email","SIP URI","Title","Company Name","Address Street","Address City","Address State","Address Country","Address Zip","Group ID 1","Group ID 2","Group ID 3","Group ID 4","Group ID 5"];
+function parseCsv(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += ch;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(Boolean));
+}
+const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Manual corrections reported by the team (phone -> display name), applied over RT.
+const OVERRIDES = { '+61735560467': 'Montessori Academy Burpengary East (was Edge North Harbour)' };
+
+async function buildCsv(exportText) {
+  const { want, jobAdder } = await desiredContacts({ withJobAdder: false });
+  const have = new Map();
+  if (exportText) {
+    const rows = parseCsv(String(exportText).replace(/^﻿/, ''));
+    const h = rows.shift() || []; const ix = n => h.indexOf(n);
+    for (const r of rows) {
+      const uuid = r[ix('Contact UUID')];
+      for (let k = 1; k <= 5; k++) { const p = e164(String(r[ix(`Phone Number ${k}`)] || '').replace(/^'/, '')); if (p && !have.has(p)) have.set(p, { uuid, row: r, name: r[ix('Display Name')] }); }
+    }
+  }
+  const out = [CSV_HEAD.map(csvCell).join(',')];
+  let created = 0, edited = 0;
+  const line = (name, uuid, first, last, phone, type, company) => {
+    const r = Array(CSV_HEAD.length).fill('');
+    r[0] = name; r[1] = uuid || ''; r[2] = first; r[3] = last; r[4] = "'" + phone; r[5] = type; r[17] = company || '';
+    return r.map(csvCell).join(',');
+  };
+  // Overrides first (they may edit an existing contact RT would leave alone).
+  for (const [p, name] of Object.entries(OVERRIDES)) {
+    const h = have.get(p);
+    if (h && norm(h.name) !== norm(name)) { const r = h.row.slice(); r[0] = name; r[2] = name; r[3] = ''; out.push(r.map(csvCell).join(',')); edited++; }
+    else if (!h) { out.push(line(name, '', name, '', p, 'work', '')); created++; }
+  }
+  for (let [p, c] of want) {
+    if (OVERRIDES[p] || c.kind === 'JobAdder') continue; // RT educators + centres only
+    const h = have.get(p);
+    const isCentre = c.kind === 'Centre';
+    if (c.last && norm(c.first) === norm(c.last)) c = { ...c, last: '' };
+    const name = isCentre ? `Team from ${c.first}` : `${[c.first, c.last].filter(Boolean).join(' ') || 'Unknown'} - ${c.kind === 'JobAdder' ? 'Candidate' : 'Educator'}`;
+    if (!h) {
+      const company = isCentre && c.first.includes(' - ') ? c.first.split(' - ').slice(1).join(' - ') : '';
+      out.push(line(name, '', isCentre ? 'Team' : c.first, isCentre ? '' : c.last, p, isCentre ? 'work' : 'mobile', company)); created++;
+    }
+    // Existing names are never auto-renamed (many are nicknames); fix wrong ones via OVERRIDES.
+  }
+  return { csv: '﻿' + out.join('\r\n') + '\r\n', stats: { inExport: have.size, wanted: want.size, created, edited, jobAdder } };
+}
+
+module.exports = { sync, status, buildCsv };
