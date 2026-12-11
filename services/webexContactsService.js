@@ -208,6 +208,16 @@ async function buildCsv(exportText) {
     }
     // Other existing names are never auto-renamed (many are nicknames); fix wrong ones via OVERRIDES.
   }
+  // Webex fails the WHOLE import if two rows share a display name ("onboard item repeated"):
+  // later same-name rows get the last 3 digits of their number added (common names are often different people).
+  const byName = new Map(), merged = [];
+  for (const l of out.slice(1)) {
+    const r = parseCsv(l)[0]; while (r.length < CSV_HEAD.length) r.push(''); const k = r[0].toLowerCase();
+    const prev = byName.get(k);
+    if (!prev) { byName.set(k, r); merged.push(r); continue; }
+    r[0] = `${r[0]} (${String(r[4]).slice(-3)})`; byName.set(r[0].toLowerCase(), r); merged.push(r);
+  }
+  out.splice(1, out.length - 1, ...merged.map(r => r.map(csvCell).join(',')));
   return { csv: '﻿' + out.join('\r\n') + '\r\n', stats: { inExport: have.size, wanted: want.size, created, edited, jobAdder } };
 }
 
