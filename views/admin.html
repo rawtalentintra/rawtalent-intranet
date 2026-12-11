@@ -5879,7 +5879,7 @@
         if (leadsSub) leadsSub.textContent = 'Click a row to view details, fill in the contact you spoke to, and add your own visit notes.';
       }
       { const cq = document.getElementById('navCallQualitySection'); if (cq) cq.style.display = canSeeCallQuality() ? '' : 'none'; }
-      { const sa = document.getElementById('navSalesAcademy'); if (sa) sa.style.display = currentUserRole === 'super_admin' ? '' : 'none'; }
+      { const sa = document.getElementById('navSalesAcademy'); if (sa) sa.style.display = (currentUserRole === 'super_admin' || ['sophia@rawtalent.com.au', 'liam@rawtalent.com.au'].includes(String(currentUserEmail || '').toLowerCase())) ? '' : 'none'; }
     }
 
     // ── Notifications (birthday / work-anniversary reminders + greetings) ──

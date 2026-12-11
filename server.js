@@ -499,7 +499,12 @@ function wfpGuard(req, res) {
   res.sendFile(path.join(__dirname, 'views', 'wfp.html'));
 }
 // Sales Academy (Joy, 10 Dec 2026): any signed-in team member.
-app.get('/academy', (req, res) => guardRoute(req, res, 'academy.html'));
+// Sales Academy: Joy (super_admin) plus Sophia and Liam for now (11 Dec 2026).
+const ACADEMY_EMAILS = ['sophia@rawtalent.com.au', 'liam@rawtalent.com.au'];
+app.get('/academy', (req, res) => {
+  if (req.isAuthenticated && req.isAuthenticated() && !(req.user.role === 'super_admin' || ACADEMY_EMAILS.includes(String(req.user.email || '').toLowerCase()))) return res.redirect('/');
+  guardRoute(req, res, 'academy.html');
+});
 app.get('/academy/content.js', (req, res) => {
   if (!req.isAuthenticated()) return res.status(401).end();
   res.set('Cache-Control', 'no-store');

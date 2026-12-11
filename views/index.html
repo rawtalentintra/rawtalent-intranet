@@ -4839,7 +4839,7 @@
           return;
         }
         // Sales Academy (preview: super_admin only until Joy opens it to the Sales Team)
-        const academy = currentUserRole === 'super_admin' ? `
+        const academy = (currentUserRole === 'super_admin' || ['sophia@rawtalent.com.au', 'liam@rawtalent.com.au'].includes(String(currentUserEmail || '').toLowerCase())) ? `
           <div class="results-label" style="display:block;font-weight:700;color:var(--navy)">Sales Academy <span style="font-size:10px;color:#00BCE0;font-weight:800">PREVIEW</span></div>
           <a href="/academy" target="_blank" style="display:block;text-decoration:none;margin-bottom:28px;border-radius:14px;padding:22px 26px;background:linear-gradient(135deg,#2B338E,#005CAB);color:#fff">
             <div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#7fe3f5">4 BATCHES · 13 LESSONS · INTERACTIVE</div>
